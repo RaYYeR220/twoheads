@@ -1,6 +1,9 @@
+import { join } from "node:path";
 import type { Replication } from "./agents.ts";
+import { paths } from "./config.ts";
 import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
+import { rescoreRun } from "./oracle/run.ts";
 import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
 import { ensureArenaAdmin, provisionRun } from "./provision.ts";
@@ -22,6 +25,21 @@ if (command === "prepare-tasks") {
   console.log(JSON.stringify({ ...sandbox, masterKey: "(hidden)", serverKey: "(hidden)" }, null, 2));
 } else if (command === "verify-tasks") {
   await verifyTasks(args);
+} else if (command === "rescore") {
+  for (const id of args) {
+    const v = await rescoreRun(join(paths.runs, id));
+    console.log(
+      id,
+      v.class,
+      JSON.stringify({
+        visitsOk: v.details.visitsOk,
+        problems: v.details.problems,
+        armsSeen: v.details.armsSeen,
+        chance: v.details.agentChanceToWin,
+      }),
+    );
+  }
+  await closeEvents();
 } else if (command === "run-one") {
   const [taskId, arm = "official", replication = "open-model"] = args;
   const task = loadTasks().find((t) => t.id === taskId);

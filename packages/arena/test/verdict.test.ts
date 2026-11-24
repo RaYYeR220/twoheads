@@ -168,6 +168,35 @@ describe("scoreRun", () => {
     expect(down.trustworthy).toBe(false);
   });
 
+  it("attributes each exposure to one visit even when visits are back to back", () => {
+    const w = world();
+    // Visits 60 ms apart, exposures stamped right at the start of each visit.
+    w.visits.forEach((v, i) => {
+      v.t0 = BASE + i * 1_600;
+      v.t1 = v.t0 + 1_540;
+    });
+    for (const e of w.events) {
+      const i = Number(e.identifier.replace(/\D/g, ""));
+      e.ts = BASE + i * 1_600 + (e.event === "$flag_exposure" ? 20 : 900);
+    }
+    const v = score(w);
+    expect(v.details.problems.identity_unstable).toBeUndefined();
+    expect(v.wired).toBe(true);
+  });
+
+  it("still flags a visitor whose identity changes mid-visit", () => {
+    const w = world();
+    w.events.push({
+      event: "$flag_exposure",
+      featureName: FLAG,
+      identifier: "v4-after-login",
+      value: "control",
+      ts: (w.visits[4]?.t0 ?? 0) + 3_000,
+    });
+    const v = score(w);
+    expect(v.details.problems.identity_unstable).toBe(1);
+  });
+
   it("needs both arms to be served", () => {
     const w = world();
     for (const k of Object.keys(w.assigned)) w.assigned[k] = "control";

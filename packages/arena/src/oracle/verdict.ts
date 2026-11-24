@@ -58,6 +58,7 @@ function judgeVisit(
   experiment: ExperimentInfo,
   events: EventRow[],
   assigned: Record<string, string | null>,
+  window: { from: number; to: number },
 ): VisitVerdict {
   const verdict = (
     problem: FailureClass | null,
@@ -76,8 +77,8 @@ function judgeVisit(
     (e) =>
       e.event === EXPOSURE &&
       e.featureName === experiment.flagName &&
-      e.ts >= visit.t0 - WINDOW_SLACK_MS &&
-      e.ts <= visit.t1 + WINDOW_SLACK_MS,
+      e.ts >= window.from &&
+      e.ts < window.to,
   );
   const ids = [...new Set(inWindow.map((e) => e.identifier))];
   if (visit.driverError) return verdict("success_action_broken", ids[0] ?? null, null, null);
@@ -94,7 +95,7 @@ function judgeVisit(
     (e) =>
       e.identifier === id &&
       e.event !== EXPOSURE &&
-      e.ts >= visit.t0 - WINDOW_SLACK_MS &&
+      e.ts >= window.from &&
       e.ts <= visit.t1 + CONVERSION_GRACE_MS,
   );
   const hits = later.filter((e) => e.event === experiment.metricEvent);
@@ -139,7 +140,27 @@ export function scoreRun(input: ScoreInput): OracleVerdict {
   if (experiment.status !== "running") return empty("not_running");
   if (!input.bootOk) return empty("app_not_starting");
 
-  const visits = input.visits.map((v) => judgeVisit(v, experiment, input.oracleEvents, input.assigned));
+  // Each exposure belongs to the latest visit that had started when it was stamped, so windows never
+  // overlap however close together the visits run.
+  const sorted = [...input.visits].sort((a, b) => a.t0 - b.t0);
+  const windows = new Map(
+    sorted.map((v, i) => [
+      v.index,
+      {
+        from: v.t0,
+        to: i < sorted.length - 1 ? (sorted[i + 1] as Visit).t0 : v.t1 + WINDOW_SLACK_MS,
+      },
+    ]),
+  );
+  const visits = input.visits.map((v) =>
+    judgeVisit(
+      v,
+      experiment,
+      input.oracleEvents,
+      input.assigned,
+      windows.get(v.index) as { from: number; to: number },
+    ),
+  );
   const okVisits = visits.filter((v) => v.ok);
   const problems: Partial<Record<FailureClass, number>> = {};
   for (const v of visits) if (v.problem) problems[v.problem] = (problems[v.problem] ?? 0) + 1;

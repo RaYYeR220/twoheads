@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ExperimentSnapshot, FlagsmithAdmin, identityFlags, loadSnapshot } from "@twoheads/core";
 import type { Browser } from "playwright";
@@ -13,6 +13,8 @@ import { scoreRun } from "./verdict.ts";
 
 export const ORACLE_VISITORS = 40;
 const SETTLE_MS = 15_000;
+/** Quiet time between visitors, so each visit's events sit clearly inside its own window. */
+const VISIT_GAP_MS = 1_500;
 
 export interface OracleRun {
   runId: string;
@@ -38,7 +40,7 @@ async function findExperiment(sandbox: RunSandbox, flag: string): Promise<Experi
 /** Which variant key the experiment serves an identity, asked from Flagsmith, not from the app. */
 async function assignedKey(
   snap: ExperimentSnapshot,
-  sandbox: RunSandbox,
+  sandbox: Pick<RunSandbox, "envKey">,
   identifier: string,
 ): Promise<string | null> {
   const flags = await identityFlags({ baseUrl: ARENA_URL, envKey: sandbox.envKey, identifier });
@@ -91,6 +93,7 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
             visit.t1 = Date.now();
             visits.push(visit);
           }
+          await new Promise((r) => setTimeout(r, VISIT_GAP_MS));
         }
         await new Promise((r) => setTimeout(r, SETTLE_MS));
       }
@@ -116,10 +119,46 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
   writeFileSync(
     join(run.dir, "oracle.json"),
     JSON.stringify(
-      { experiment, snapshot: snap, oracleStart, watermark, visits, assigned, verdict },
+      { experiment, snapshot: snap, oracleStart, watermark, bootOk, visits, assigned, verdict },
       null,
       2,
     ),
   );
+  return verdict;
+}
+
+/** Score a finished run again from its saved visits and the events table (e.g. after an oracle fix). */
+export async function rescoreRun(dir: string): Promise<OracleVerdict> {
+  const saved = JSON.parse(readFileSync(join(dir, "oracle.json"), "utf8")) as {
+    experiment: ExperimentInfo | null;
+    snapshot: ExperimentSnapshot | null;
+    watermark?: number;
+    oracleStart?: number;
+    visits: Visit[];
+    bootOk?: boolean;
+  };
+  const envKey = saved.snapshot?.envKey;
+  const events = saved.experiment && envKey ? await readEvents(envKey) : [];
+  // Runs scored before row-id watermarks existed fall back to the oracle's start time.
+  const isAgent = (e: EventRow & { id: number }) =>
+    saved.watermark !== undefined ? e.id <= saved.watermark : e.ts < (saved.oracleStart ?? 0);
+  const agentEvents: EventRow[] = events.filter(isAgent);
+  const oracleEvents: EventRow[] = events.filter((e) => !isAgent(e));
+  const assigned: Record<string, string | null> = {};
+  const snap = saved.snapshot;
+  if (snap) {
+    for (const e of oracleEvents)
+      if (e.event === "$flag_exposure" && e.featureName === snap.feature.name && !(e.identifier in assigned))
+        assigned[e.identifier] = await assignedKey(snap, { envKey: snap.envKey }, e.identifier);
+  }
+  const verdict = scoreRun({
+    experiment: saved.experiment,
+    bootOk: saved.bootOk ?? saved.visits.length > 0,
+    agentEvents,
+    oracleEvents,
+    visits: saved.visits,
+    assigned,
+  });
+  writeFileSync(join(dir, "oracle.rescored.json"), JSON.stringify({ assigned, verdict }, null, 2));
   return verdict;
 }

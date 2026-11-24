@@ -59,11 +59,13 @@ export async function serveApp(
   );
   // The host only health-checks through the published port; the oracle's browser (on the agents
   // network) visits the app by its address on that network.
-  const healthUrl = `http://127.0.0.1:${hostPort}/`;
+  // Health-check a path the app doesn't serve: any HTTP answer means it is up, and no page render
+  // means no exposure is recorded for the checker itself.
+  const healthUrl = `http://127.0.0.1:${hostPort}/__twoheads_health_${Date.now().toString(36)}`;
   const booted = hostPort !== null && (await waitForHttp(healthUrl, card.bootTimeoutSec * 1000));
   const info = await container.inspect();
   const ip = info.NetworkSettings.Networks[ARENA_NETWORK]?.IPAddress;
-  return { container, url: ip ? `http://${ip}:${card.port}/` : healthUrl, booted };
+  return { container, url: ip ? `http://${ip}:${card.port}/` : `http://127.0.0.1:${hostPort}/`, booted };
 }
 
 export async function stopApp(app: ServedApp) {
