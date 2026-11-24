@@ -80,6 +80,21 @@ export function summary(store: Store) {
   return out;
 }
 
+/**
+ * The visitor's address for rate limits. Only our own reverse proxy (on loopback) is trusted: its
+ * entry is the right-most one in X-Forwarded-For. Anything a client writes there itself is ignored.
+ */
+export function clientAddress(req: Pick<IncomingMessage, "headers" | "socket">): string {
+  const peer = req.socket.remoteAddress ?? "?";
+  const viaProxy = peer === "127.0.0.1" || peer === "::1" || peer === "::ffff:127.0.0.1";
+  const xff = req.headers["x-forwarded-for"];
+  const chain = (Array.isArray(xff) ? xff.join(",") : (xff ?? ""))
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return viaProxy && chain.length ? (chain.at(-1) as string) : peer;
+}
+
 export interface DemoQueue {
   /** Start a capped demo run; returns its id, or the reason it was refused. */
   enqueue(arm: Arm, task: string | null, clientKey: string): { id: string } | { refused: string };
@@ -169,10 +184,7 @@ export function startApi(opts: ApiOptions) {
         const arm = body.arm === "verify" ? "verify" : body.arm === "official" ? "official" : null;
         if (!arm) return send(res, 400, { error: "arm must be official or verify" }, origin);
         const task = typeof body.task === "string" && /^[a-z0-9-]{2,40}$/.test(body.task) ? body.task : null;
-        const client =
-          String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?")
-            .split(",")[0]
-            ?.trim() ?? "?";
+        const client = clientAddress(req);
         const r = opts.demo.enqueue(arm, task, client);
         return "refused" in r ? send(res, 429, { error: r.refused }, origin) : send(res, 202, r, origin);
       }

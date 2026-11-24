@@ -29,6 +29,7 @@ export function demoQueue(opts: {
   return {
     enqueue(arm: Arm, taskId: string | null, client: string) {
       const t = now();
+      for (const [k, v] of byClient) if (v.every((x) => t - x >= 3_600_000)) byClient.delete(k);
       const recent = (byClient.get(client) ?? []).filter((x) => t - x < 3_600_000);
       const today = opts.store.list().filter((r) => t - Date.parse(r.createdAt) < 86_400_000).length;
       const spent = opts.store.list().reduce((s, r) => s + (r.record?.agent?.costUsd ?? 0), 0);
