@@ -78,6 +78,27 @@ describe("twoheads check", () => {
   });
 });
 
+describe("terminal safety", () => {
+  it("strips escape sequences from names that came from the server", async () => {
+    const evil = { ...fixture.experiment, name: "Checkout\u001b]0;pwned\u0007\u001b[2J copy" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        const body = path.endsWith("/experiments/2/")
+          ? evil
+          : path.endsWith("/experiment-metrics/")
+            ? fixture.metrics
+            : fixture.results;
+        return new Response(JSON.stringify(body), { status: 200 });
+      }),
+    );
+    const out = await runCheckCommand(["--env", "ENV_KEY", "--experiment", "2"], env);
+    expect(out.stdout).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+    expect(out.stdout).toContain("Checkout]0;pwned[2J copy");
+  });
+});
+
 describe("resolveApiKey", () => {
   it("prefers the host-scoped key, like the Flagsmith CLI", () => {
     expect(

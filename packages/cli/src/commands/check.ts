@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { FlagsmithAdmin, FlagsmithApiError, loadSnapshot, runChecks, summarize } from "@twoheads/core";
 import { type Env, resolveApiKey, resolveApiUrl, scopedKeyName } from "../env.ts";
-import { renderHuman } from "../render.ts";
+import { clean, renderHuman } from "../render.ts";
 
 export interface CommandOutput {
   code: 0 | 1 | 2;
@@ -104,6 +104,6 @@ export async function runCheckCommand(argv: string[], env: Env): Promise<Command
     return { code: summary.ok ? 0 : 1, stdout, stderr: "" };
   } catch (e) {
     const msg = e instanceof FlagsmithApiError ? e.message : `Request failed: ${(e as Error).message}`;
-    return { code: 2, stdout: "", stderr: `${msg}\n` };
+    return { code: 2, stdout: "", stderr: `${clean(msg)}\n` };
   }
 }
