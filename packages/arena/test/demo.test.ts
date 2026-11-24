@@ -31,7 +31,7 @@ function setup(cost = 0.05) {
   const q = demoQueue({
     store,
     adminToken: "t",
-    browser: () => ({}) as never,
+    oracle: () => ({}) as never,
     now: () => t,
     run: run as never,
   });
