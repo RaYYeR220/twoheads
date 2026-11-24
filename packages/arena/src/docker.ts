@@ -14,6 +14,8 @@ export interface ContainerSpec {
   /** Container port to publish on a random 127.0.0.1 port. */
   publish?: number;
   workingDir?: string;
+  /** Run as this user instead of the image default. */
+  user?: string;
 }
 
 export interface StartedContainer {
@@ -29,6 +31,7 @@ export async function startContainer(spec: ContainerSpec, logPath?: string): Pro
     Cmd: spec.cmd,
     Env: Object.entries(spec.env ?? {}).map(([k, v]) => `${k}=${v}`),
     WorkingDir: spec.workingDir ?? "/work",
+    User: spec.user,
     ExposedPorts: spec.publish ? { [`${spec.publish}/tcp`]: {} } : undefined,
     HostConfig: {
       Init: true,

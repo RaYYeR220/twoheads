@@ -75,7 +75,7 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
     try {
       if (app.booted) {
         for (let i = 0; i < ORACLE_VISITORS; i++) {
-          const ctx = await browser.newContext();
+          const ctx = await browser.newContext({ serviceWorkers: "block" });
           await confine(ctx, app.url);
           const page = await ctx.newPage();
           const visit: Visit = { index: i, t0: Date.now(), t1: 0, seen: null, converted: i % 2 === 0 };

@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import { type AgentResult, type Replication, runAgent } from "./agents.ts";
@@ -59,6 +59,9 @@ export async function runOne(opts: {
   } catch (e) {
     error = String(e).slice(0, 500);
   }
+  const diffDir = join(dir, "diff-out");
+  mkdirSync(diffDir, { recursive: true });
+  chmodSync(diffDir, 0o777);
   // The checkout (including .git/config) is agent-written, so git never runs on the host against it:
   // the diff is taken in a throwaway container with no network.
   await runToCompletion(
@@ -68,13 +71,18 @@ export async function runOne(opts: {
       cmd: [
         "bash",
         "-c",
-        "git -c core.fsmonitor= -c core.hooksPath=/dev/null --no-pager diff --no-ext-diff --no-textconv HEAD > /out/agent.diff 2>/out/agent.diff.err || true",
+        "git -c safe.directory='*' -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.attributesFile=/dev/null --no-pager diff --no-ext-diff --no-textconv HEAD -- . ':(exclude).gitattributes' > /out/agent.diff 2>/out/agent.diff.err || true",
       ],
-      binds: { [work]: "/work", [dir]: "/out" },
+      env: { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ATTR_NOSYSTEM: "1", HOME: "/tmp" },
+      binds: { [work]: "/work:ro", [diffDir]: "/out" },
       network: "none",
+      user: "node",
     },
     60_000,
   ).catch(() => undefined);
+  if (existsSync(join(diffDir, "agent.diff")))
+    renameSync(join(diffDir, "agent.diff"), join(dir, "agent.diff"));
+  rmSync(diffDir, { recursive: true, force: true });
 
   let verdict = await runOracle(
     { runId: opts.runId, card: opts.task, sandbox, workdir: work, dir },
