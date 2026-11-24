@@ -1,5 +1,4 @@
 ---
-
 name: twoheads
 description: Use after setting up or changing a Flagsmith Experimentation A/B test, and before reporting any result from it. Verifies the experiment can actually pick a winner (running, keyed variants, exposures recorded where visitors see the flag, conversions under the metric's exact event name, the right SDK API, an app that still serves, arms that really differ, a sane traffic split) and keeps simulated traffic from producing a "winner".
 ---
