@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { paths } from "./config.ts";
@@ -34,8 +34,11 @@ export function redact(text: string, secrets: string[]): string {
   return out;
 }
 
+/** Read a run artefact the host wrote; refuse anything that isn't a plain file (e.g. a planted link). */
 function readIf(path: string): string | null {
-  return existsSync(path) ? readFileSync(path, "utf8") : null;
+  if (!existsSync(path)) return null;
+  const st = lstatSync(path);
+  return st.isFile() && !st.isSymbolicLink() ? readFileSync(path, "utf8") : null;
 }
 
 export function runDetail(store: Store, id: string, dirName = id) {

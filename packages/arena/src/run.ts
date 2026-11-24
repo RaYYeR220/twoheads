@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import { type AgentResult, type Replication, runAgent } from "./agents.ts";
@@ -69,11 +69,10 @@ export async function runOne(opts: {
   } catch (e) {
     error = String(e).slice(0, 500);
   }
-  const diffDir = join(dir, "diff-out");
-  mkdirSync(diffDir, { recursive: true });
-  chmodSync(diffDir, 0o777);
-  // The checkout (including .git/config) is agent-written, so git never runs on the host against it:
-  // the diff is taken in a throwaway container with no network.
+  // The checkout (including .git/config) is agent-written, so git never runs on the host against it.
+  // The diff is taken in a throwaway container with no network and a read-only checkout, and comes
+  // back on its stdout: the host writes the file itself, so nothing in it can be a link the
+  // container planted.
   await runToCompletion(
     {
       image: "twoheads/arena-base:latest",
@@ -81,18 +80,16 @@ export async function runOne(opts: {
       cmd: [
         "bash",
         "-c",
-        "git -c safe.directory='*' -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.attributesFile=/dev/null --no-pager diff --no-ext-diff --no-textconv HEAD -- . ':(exclude).gitattributes' > /out/agent.diff 2>/out/agent.diff.err || true",
+        "git -c safe.directory='*' -c core.fsmonitor= -c core.hooksPath=/dev/null -c core.attributesFile=/dev/null --no-pager diff --no-ext-diff --no-textconv HEAD -- . ':(exclude).gitattributes' 2>/dev/null || true",
       ],
       env: { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_ATTR_NOSYSTEM: "1", HOME: "/tmp" },
-      binds: { [work]: "/work:ro", [diffDir]: "/out" },
+      binds: { [work]: "/work:ro" },
       network: "none",
       user: "node",
     },
     60_000,
+    join(dir, "agent.diff"),
   ).catch(() => undefined);
-  if (existsSync(join(diffDir, "agent.diff")))
-    renameSync(join(diffDir, "agent.diff"), join(dir, "agent.diff"));
-  rmSync(diffDir, { recursive: true, force: true });
 
   let verdict: OracleVerdict;
   if (agent && agent.steps === 0) {
