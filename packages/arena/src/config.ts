@@ -7,9 +7,23 @@ export const ARENA_HOME = resolve(
   process.env.ARENA_HOME ?? fileURLToPath(new URL("../../../artefacts/", import.meta.url)),
 );
 export const ARENA_URL = (process.env.ARENA_FLAGSMITH_URL ?? "http://localhost:8000").replace(/\/+$/, "");
-export const ARENA_DATABASE_URL =
-  process.env.ARENA_DATABASE_URL ?? "postgresql://postgres:password@127.0.0.1:55432/flagsmith";
-export const ARENA_NETWORK = process.env.ARENA_NETWORK ?? "twoheads-arena";
+/** Agents and apps join this network, which reaches Flagsmith's API but not its database. */
+export const ARENA_NETWORK = process.env.ARENA_NETWORK ?? "twoheads-arena-agents";
+
+const COMPOSE_ENV = fileURLToPath(new URL("../compose/.env", import.meta.url));
+
+/** The oracle reads events through a read-only role (SELECT on the events table only). */
+export function arenaDatabaseUrl(): string {
+  if (process.env.ARENA_DATABASE_URL) return process.env.ARENA_DATABASE_URL;
+  const line = existsSync(COMPOSE_ENV)
+    ? readFileSync(COMPOSE_ENV, "utf8")
+        .split("\n")
+        .find((l) => l.startsWith("ARENA_ORACLE_DB_PASSWORD="))
+    : undefined;
+  const password = line?.slice("ARENA_ORACLE_DB_PASSWORD=".length).trim();
+  if (!password) throw new Error("Set ARENA_DATABASE_URL or run packages/arena/compose/up.sh first");
+  return `postgresql://oracle_ro:${encodeURIComponent(password)}@127.0.0.1:55432/flagsmith`;
+}
 
 export const paths = {
   state: join(ARENA_HOME, "arena-state.json"),

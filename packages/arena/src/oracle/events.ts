@@ -1,9 +1,9 @@
 import pg from "pg";
-import { ARENA_DATABASE_URL } from "../config.ts";
+import { arenaDatabaseUrl } from "../config.ts";
 import type { EventRow } from "./types.ts";
 
 let pool: pg.Pool | null = null;
-const db = () => (pool ??= new pg.Pool({ connectionString: ARENA_DATABASE_URL, max: 4 }));
+const db = () => (pool ??= new pg.Pool({ connectionString: arenaDatabaseUrl(), max: 4 }));
 
 /** Every experimentation event an environment received, read straight from the arena's events table. */
 export async function readEvents(envKey: string): Promise<EventRow[]> {

@@ -1,16 +1,24 @@
 # The arena: a self-hosted Flagsmith where every agent run gets its own organisation.
-# Same layout as Flagsmith's official docker-compose.yml, pinned to one image tag, with the
-# Postgres port published to localhost so the oracle can read the experimentation events table.
+# Same services as Flagsmith's official docker-compose.yml, pinned to one image tag.
+#
+# Two networks:
+#   backend - Postgres and Flagsmith's workers; internal, never reachable from an agent.
+#   agents  - Flagsmith's API only; agent and app containers join this one (egress allowed for LLM APIs
+#             and package registries).
+# Postgres is published on 127.0.0.1 only, for the oracle on the host (read-only role, events table only).
+#
+# Required in .env next to this file (see .env.example): ARENA_DB_PASSWORD, ARENA_DJANGO_SECRET,
+# ARENA_WAREHOUSE_SECRET.
 name: twoheads-arena
 
 x-flagsmith-env: &flagsmith-env
-  DATABASE_URL: postgresql://postgres:${ARENA_DB_PASSWORD:-password}@postgres:5432/flagsmith
+  DATABASE_URL: postgresql://postgres:${ARENA_DB_PASSWORD:?set ARENA_DB_PASSWORD}@postgres:5432/flagsmith
   USE_POSTGRES_FOR_ANALYTICS: "true"
   ENVIRONMENT: production
   DJANGO_ALLOWED_HOSTS: "*"
   FLAGSMITH_DOMAIN: localhost:8000
-  DJANGO_SECRET_KEY: ${ARENA_DJANGO_SECRET:-arena-local-secret}
-  WAREHOUSE_CREDENTIALS_SECRET: ${ARENA_WAREHOUSE_SECRET:-arena-local-secret}
+  DJANGO_SECRET_KEY: ${ARENA_DJANGO_SECRET:?set ARENA_DJANGO_SECRET}
+  WAREHOUSE_CREDENTIALS_SECRET: ${ARENA_WAREHOUSE_SECRET:?set ARENA_WAREHOUSE_SECRET}
   TASK_RUN_METHOD: TASK_PROCESSOR
   EXPERIMENTATION_ENABLED: "true"
 
@@ -18,18 +26,22 @@ volumes:
   pgdata:
 
 networks:
-  default:
-    name: twoheads-arena
+  backend:
+    name: twoheads-arena-backend
+    internal: true
+  agents:
+    name: twoheads-arena-agents
 
 services:
   postgres:
     image: postgres:15.5-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: ${ARENA_DB_PASSWORD:-password}
+      POSTGRES_PASSWORD: ${ARENA_DB_PASSWORD:?set ARENA_DB_PASSWORD}
       POSTGRES_DB: flagsmith
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks: [backend]
     ports:
       - "127.0.0.1:55432:5432"
     healthcheck:
@@ -44,6 +56,7 @@ services:
     command: [migrate]
     environment:
       <<: *flagsmith-env
+    networks: [backend]
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +67,7 @@ services:
     command: [serve]
     environment:
       <<: *flagsmith-env
+    networks: [backend, agents]
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -66,6 +80,7 @@ services:
     command: [run-task-processor]
     environment:
       <<: *flagsmith-env
+    networks: [backend]
     depends_on:
       migrate-db:
         condition: service_completed_successfully
