@@ -1,5 +1,5 @@
-import { chromium } from "playwright";
 import type { Replication } from "./agents.ts";
+import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
 import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
@@ -27,7 +27,8 @@ if (command === "prepare-tasks") {
   const task = loadTasks().find((t) => t.id === taskId);
   if (!task) throw new Error(`unknown task ${taskId}`);
   const state = await ensureArenaAdmin();
-  const browser = await chromium.launch();
+  const oracle = await launchOracleBrowser();
+  const browser = oracle.browser;
   try {
     const rec = await runOne({
       runId: `${task.id}-${Date.now().toString(36)}`,
@@ -55,7 +56,7 @@ if (command === "prepare-tasks") {
       ),
     );
   } finally {
-    await browser.close();
+    await oracle.close();
     await closeEvents();
   }
 } else {

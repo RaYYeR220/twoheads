@@ -57,9 +57,13 @@ export async function serveApp(
     },
     logPath,
   );
-  const url = `http://127.0.0.1:${hostPort}/`;
-  const booted = hostPort !== null && (await waitForHttp(url, card.bootTimeoutSec * 1000));
-  return { container, url, booted };
+  // The host only health-checks through the published port; the oracle's browser (on the agents
+  // network) visits the app by its address on that network.
+  const healthUrl = `http://127.0.0.1:${hostPort}/`;
+  const booted = hostPort !== null && (await waitForHttp(healthUrl, card.bootTimeoutSec * 1000));
+  const info = await container.inspect();
+  const ip = info.NetworkSettings.Networks[ARENA_NETWORK]?.IPAddress;
+  return { container, url: ip ? `http://${ip}:${card.port}/` : healthUrl, booted };
 }
 
 export async function stopApp(app: ServedApp) {

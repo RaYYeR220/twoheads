@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromium } from "playwright";
 import { paths } from "./config.ts";
+import { launchOracleBrowser } from "./oracle/browser.ts";
 import { serveApp, stopApp } from "./oracle/serve.ts";
 import { taskAppDir } from "./prepare.ts";
 import { drivers, loadTasks, readTarget } from "./tasks/index.ts";
@@ -12,7 +12,8 @@ import { drivers, loadTasks, readTarget } from "./tasks/index.ts";
  * before any agent touches the code.
  */
 export async function verifyTasks(only: string[] = []) {
-  const browser = await chromium.launch();
+  const oracle = await launchOracleBrowser();
+  const browser = oracle.browser;
   const report: Record<string, unknown> = {};
   try {
     for (const card of loadTasks()) {
@@ -53,7 +54,7 @@ export async function verifyTasks(only: string[] = []) {
       console.log(card.id, JSON.stringify(report[card.id]));
     }
   } finally {
-    await browser.close();
+    await oracle.close();
   }
   writeFileSync(join(paths.runs, "verify-tasks.json"), JSON.stringify(report, null, 2));
   return report;
