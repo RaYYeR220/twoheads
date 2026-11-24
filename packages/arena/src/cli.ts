@@ -187,7 +187,8 @@ if (command === "prepare-tasks") {
 } else if (command === "reoracle") {
   // arena reoracle <pilot|study> <run ids...>: score finished agent runs again (oracle failures only).
   const [which = "pilot", ...ids] = args;
-  const store = new Store(join(paths.runs, "..", which === "pilot" ? "pilot.sqlite" : "runs.sqlite"));
+  const isPilot = which.startsWith("pilot");
+  const store = new Store(join(paths.runs, "..", isPilot ? `${which}.sqlite` : "runs.sqlite"));
   const oracle = await launchOracleBrowser();
   try {
     const targets = ids.length
@@ -202,7 +203,7 @@ if (command === "prepare-tasks") {
       if (!run || !task) continue;
       const v = await reoracle({
         store,
-        runId: which === "pilot" ? `pilot-${id}` : id,
+        runId: isPilot ? `${which}-${id}` : id,
         storeRunId: id,
         task,
         oracle,
