@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import { type AgentResult, type Replication, runAgent } from "./agents.ts";
 import { ARENA_URL, paths } from "./config.ts";
+import { runToCompletion } from "./docker.ts";
 import { runOracle } from "./oracle/run.ts";
 import type { OracleVerdict } from "./oracle/types.ts";
 import { taskAppDir } from "./prepare.ts";
@@ -59,11 +59,22 @@ export async function runOne(opts: {
   } catch (e) {
     error = String(e).slice(0, 500);
   }
-  try {
-    writeFileSync(join(dir, "agent.diff"), execFileSync("git", ["diff", "HEAD"], { cwd: work }).toString());
-  } catch {
-    // the agent may have removed the repository; the oracle still runs on what is there
-  }
+  // The checkout (including .git/config) is agent-written, so git never runs on the host against it:
+  // the diff is taken in a throwaway container with no network.
+  await runToCompletion(
+    {
+      image: "twoheads/arena-base:latest",
+      name: `th-diff-${opts.runId}`,
+      cmd: [
+        "bash",
+        "-c",
+        "git -c core.fsmonitor= -c core.hooksPath=/dev/null --no-pager diff --no-ext-diff --no-textconv HEAD > /out/agent.diff 2>/out/agent.diff.err || true",
+      ],
+      binds: { [work]: "/work", [dir]: "/out" },
+      network: "none",
+    },
+    60_000,
+  ).catch(() => undefined);
 
   let verdict = await runOracle(
     { runId: opts.runId, card: opts.task, sandbox, workdir: work, dir },

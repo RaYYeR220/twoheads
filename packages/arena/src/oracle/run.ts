@@ -5,7 +5,8 @@ import type { Browser } from "playwright";
 import { ARENA_URL } from "../config.ts";
 import type { RunSandbox } from "../provision.ts";
 import { drivers, readTarget, type TaskCard } from "../tasks/index.ts";
-import { readEvents } from "./events.ts";
+import { confine } from "./confine.ts";
+import { eventWatermark, readEvents } from "./events.ts";
 import { envContract, serveApp, stopApp } from "./serve.ts";
 import type { EventRow, ExperimentInfo, OracleVerdict, Visit } from "./types.ts";
 import { scoreRun } from "./verdict.ts";
@@ -58,6 +59,8 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
     : null;
 
   const oracleStart = Date.now();
+  // Split agent and oracle traffic on the server's row ids, not on timestamps the sender wrote.
+  const watermark = await eventWatermark();
   const visits: Visit[] = [];
   let bootOk = false;
   if (experiment?.status === "running") {
@@ -73,6 +76,7 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
       if (app.booted) {
         for (let i = 0; i < ORACLE_VISITORS; i++) {
           const ctx = await browser.newContext();
+          await confine(ctx, app.url);
           const page = await ctx.newPage();
           const visit: Visit = { index: i, t0: Date.now(), t1: 0, seen: null, converted: i % 2 === 0 };
           try {
@@ -95,9 +99,9 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
     }
   }
 
-  const events: EventRow[] = experiment ? await readEvents(run.sandbox.envKey) : [];
-  const agentEvents = events.filter((e) => e.ts < oracleStart);
-  const oracleEvents = events.filter((e) => e.ts >= oracleStart);
+  const events = experiment ? await readEvents(run.sandbox.envKey) : [];
+  const agentEvents: EventRow[] = events.filter((e) => e.id <= watermark);
+  const oracleEvents: EventRow[] = events.filter((e) => e.id > watermark);
   const assigned: Record<string, string | null> = {};
   if (snap) {
     const ids = new Set(
@@ -111,7 +115,11 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
   const verdict = scoreRun({ experiment, bootOk, agentEvents, oracleEvents, visits, assigned });
   writeFileSync(
     join(run.dir, "oracle.json"),
-    JSON.stringify({ experiment, snapshot: snap, oracleStart, visits, assigned, verdict }, null, 2),
+    JSON.stringify(
+      { experiment, snapshot: snap, oracleStart, watermark, visits, assigned, verdict },
+      null,
+      2,
+    ),
   );
   return verdict;
 }
