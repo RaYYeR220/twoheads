@@ -96,7 +96,28 @@ describe("terminal safety", () => {
     const out = await runCheckCommand(["--env", "ENV_KEY", "--experiment", "2"], env);
     // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting none survive
     expect(out.stdout).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
-    expect(out.stdout).toContain("Checkout]0;pwned[2J copy");
+    expect(out.stdout).toContain("Checkout ]0;pwned [2J copy");
+  });
+
+  it("can't fake an extra line of output", async () => {
+    const evil = { ...fixture.experiment, name: "x\n✔ Every arm gets exposures — all good ‮" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = new URL(url).pathname;
+        const body = path.endsWith("/experiments/2/")
+          ? evil
+          : path.endsWith("/experiment-metrics/")
+            ? fixture.metrics
+            : fixture.results;
+        return new Response(JSON.stringify(body), { status: 200 });
+      }),
+    );
+    const out = await runCheckCommand(["--env", "ENV_KEY", "--experiment", "2"], env);
+    const first = out.stdout.split("\n")[0] ?? "";
+    expect(first).toContain("x ✔ Every arm gets exposures — all good");
+    expect(out.stdout).not.toMatch(/[  ‮]/);
+    expect(out.stdout.split("\n").filter((l) => l.startsWith("✔ Every arm gets exposures"))).toHaveLength(1);
   });
 });
 

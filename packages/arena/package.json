@@ -1,0 +1,21 @@
+{
+  "name": "@twoheads/arena",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "9.5.0",
+    "@twoheads/core": "workspace:*",
+    "dockerode": "5.0.1",
+    "pg": "8.23.1",
+    "playwright": "1.65.1"
+  },
+  "devDependencies": {
+    "@types/dockerode": "latest",
+    "@types/pg": "8.23.1"
+  }
+}
