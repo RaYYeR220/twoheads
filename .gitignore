@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.next/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+# local run artefacts
+runs/
+artefacts/
+*.sqlite
+*.sqlite-*
+# never ship working notes
+.remember/
+.claude/
+superpowers/
+docs/superpowers/
+BRIEF.md
+SHIP-STATE.md
+PLAN.md
+ARCHITECTURE.md
+ui-prototypes/
+mockups/
+variants/
+design-ref/
