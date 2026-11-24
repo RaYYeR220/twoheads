@@ -1,0 +1,21 @@
+{
+  "name": "twoheads",
+  "version": "0.1.0",
+  "description": "Check that a Flagsmith A/B test can actually tell you something.",
+  "type": "module",
+  "bin": {
+    "twoheads": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "9.5.0",
+    "@twoheads/core": "workspace:*"
+  }
+}

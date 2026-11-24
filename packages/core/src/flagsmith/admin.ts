@@ -1,14 +1,18 @@
 import type { RolloutDecision } from "./types.ts";
 
 export class FlagsmithApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly method: string,
-    readonly path: string,
-    readonly detail: string,
-  ) {
+  readonly status: number;
+  readonly method: string;
+  readonly path: string;
+  readonly detail: string;
+
+  constructor(status: number, method: string, path: string, detail: string) {
     super(`Flagsmith ${method} ${path} failed with ${status}: ${detail}`);
     this.name = "FlagsmithApiError";
+    this.status = status;
+    this.method = method;
+    this.path = path;
+    this.detail = detail;
   }
 }
 
