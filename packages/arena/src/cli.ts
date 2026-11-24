@@ -46,7 +46,8 @@ if (command === "prepare-tasks") {
     },
     async report() {},
   };
-  const store = new Store(join(paths.runs, "..", "pilot.sqlite"));
+  const pilotTag = process.env.ARENA_PILOT_TAG ?? "";
+  const store = new Store(join(paths.runs, "..", pilotTag ? `pilot-${pilotTag}.sqlite` : "pilot.sqlite"));
   try {
     await orchestrate(
       {
@@ -55,7 +56,7 @@ if (command === "prepare-tasks") {
         tasks: loadTasks(),
         execute: (i) =>
           runOne({
-            runId: `pilot-${i.runId}`,
+            runId: `pilot-${pilotTag ? `${pilotTag}-` : ""}${i.runId}`,
             replication: i.replication,
             task: i.task,
             arm: i.promptArm,
