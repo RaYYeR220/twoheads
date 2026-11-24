@@ -78,9 +78,27 @@ all of these hold:
 
 ## Fixed before the first run
 
-- Open model for the `open-model` replication: _to be filled from the pilot before tagging_.
+- Open model for the `open-model` replication: `kimi-k2-7-code` on Venice, via opencode. Chosen on the
+  pilot (below) because it was the cheapest model that finished the task at all.
 - Claude Code model: Sonnet (`--model sonnet`), Claude Code 2.1.331.
 - opencode 1.19.6; Flagsmith arena image 2.295.2; Flagsmith CLI 2.0.0.
+
+## Pilot (excluded from the study)
+
+Before this file was tagged, 14 runs were used to make the harness work and to choose the open model.
+None of them is counted. What they changed:
+
+- **Model:** `z-ai-glm-5-3-flash` usually stopped mid-task (0 of 6 trustworthy, most never started the
+  experiment); `qwen3-coder-480b` finished but broke the app in every run (0 of 4); `kimi-k2-7-code`
+  produced 2 trustworthy runs out of 4 at about $0.38 a run.
+- **Harness fixes:** visitor windows that overlapped; a health check that recorded an exposure of its
+  own; the oracle's browser visiting over a non-localhost address (not a secure context, so
+  `crypto.randomUUID` was missing for the app); an internal database network that couldn't publish its
+  port.
+- **Treatment:** the Twoheads skill and `twoheads check` were revised once, from failures seen in the
+  pilot: a check that the running app still serves its page and files (`--url`), a check for browser-SDK
+  calls on the server SDK, and two lines asking the agent to walk the success path once and to keep the
+  visitor's identifier stable across sign-up. The skill is frozen from this tag on.
 
 ## Amendments
 
