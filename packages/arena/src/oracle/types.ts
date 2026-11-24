@@ -26,6 +26,8 @@ export interface Visit {
   /** Whether the oracle performed the success action for this visitor. */
   converted: boolean;
   driverError?: string;
+  /** First JavaScript errors the page threw (helps tell a broken app from a broken harness). */
+  pageErrors?: string[];
 }
 
 export type FailureClass =

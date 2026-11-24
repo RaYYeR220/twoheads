@@ -81,14 +81,27 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
           await confine(ctx, app.url);
           const page = await ctx.newPage();
           const visit: Visit = { index: i, t0: Date.now(), t1: 0, seen: null, converted: i % 2 === 0 };
+          const pageErrors: string[] = [];
+          page.on(
+            "pageerror",
+            (e) => pageErrors.length < 3 && pageErrors.push(String(e.message).slice(0, 200)),
+          );
+          page.on("console", (m) => {
+            if (m.type() === "error" && pageErrors.length < 3) pageErrors.push(m.text().slice(0, 200));
+          });
           try {
             await page.goto(app.url, { waitUntil: "networkidle", timeout: 45_000 });
             visit.seen = await readTarget(page, run.card);
+            // Evidence: what the first visitors saw (the Lab shows both arms side by side).
+            if (i < 4)
+              await page.screenshot({ path: join(run.dir, `visit-${i}.png`) }).catch(() => undefined);
             if (visit.converted) await drivers[run.card.driver]?.(page, i);
             await page.waitForTimeout(800);
           } catch (e) {
             visit.driverError = String(e).slice(0, 300);
+            await page.screenshot({ path: join(run.dir, `visit-${i}-error.png`) }).catch(() => undefined);
           } finally {
+            if (pageErrors.length) visit.pageErrors = pageErrors;
             await ctx.close();
             visit.t1 = Date.now();
             visits.push(visit);
