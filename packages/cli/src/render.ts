@@ -2,16 +2,14 @@ import type { CheckResult, ExperimentSnapshot } from "@twoheads/core";
 
 const MARK: Record<CheckResult["status"], string> = { pass: "✔", warn: "!", fail: "✖", skip: "–" };
 
+/** Control characters (escapes, newlines, tabs), format characters (bidi, zero-width), line/paragraph separators. */
+const UNSAFE = new RegExp("[\\p{Cc}\\p{Cf}\\u2028\\u2029]", "gu");
+
 /**
- * Make one server-supplied field safe for a single terminal line: control characters (escapes,
- * newlines, tabs), format characters (bidi overrides, zero-width) and line/paragraph separators
- * become spaces, so a field can neither drive the terminal nor fake an extra line of output.
+ * Make one server-supplied field safe for a single terminal line: unsafe characters become spaces,
+ * so a field can neither drive the terminal nor fake an extra line of output.
  */
-export const clean = (s: unknown): string =>
-  String(s)
-    .replace(/[p{Cc}p{Cf}  ]/gu, " ")
-    .replace(/ {2,}/g, " ")
-    .trim();
+export const clean = (s: unknown): string => String(s).replace(UNSAFE, " ").replace(/ {2,}/g, " ").trim();
 
 export function renderHuman(snap: ExperimentSnapshot, checks: CheckResult[]): string {
   const head = [
@@ -22,7 +20,9 @@ export function renderHuman(snap: ExperimentSnapshot, checks: CheckResult[]): st
   ].join(" · ");
   const lines = [head, ""];
   for (const c of checks) {
-    lines.push(`${MARK[c.status]} ${clean(c.title)} — ${c.status === "skip" ? "skipped: " : ""}${clean(c.detail)}`);
+    lines.push(
+      `${MARK[c.status]} ${clean(c.title)} — ${c.status === "skip" ? "skipped: " : ""}${clean(c.detail)}`,
+    );
     if (c.fix && (c.status === "fail" || c.status === "warn")) lines.push(`    fix: ${clean(c.fix)}`);
   }
   const failing = checks.filter((c) => c.status === "fail").length;

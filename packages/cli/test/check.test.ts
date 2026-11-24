@@ -3,21 +3,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { runCheckCommand } from "../src/commands/check.ts";
 import { probePlan } from "../src/commands/probe.ts";
 import { resolveApiKey } from "../src/env.ts";
+import { clean } from "../src/render.ts";
 
 const fixture = JSON.parse(
   readFileSync(new URL("../../core/test/fixtures/r10/snapshot.json", import.meta.url), "utf8"),
 );
 
-function serveR10() {
+function serveR10(experiment: unknown = fixture.experiment) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
       const path = new URL(url).pathname;
       const body =
         path === "/api/v1/environments/ENV_KEY/experiments/"
-          ? { count: 1, results: [fixture.experiment] }
+          ? { count: 1, results: [experiment] }
           : path === "/api/v1/environments/ENV_KEY/experiments/2/"
-            ? fixture.experiment
+            ? experiment
             : path === "/api/v1/environments/ENV_KEY/experiment-metrics/"
               ? fixture.metrics
               : path === "/api/v1/environments/ENV_KEY/experiments/2/results/"
@@ -78,46 +79,37 @@ describe("twoheads check", () => {
   });
 });
 
+// Special characters are built with fromCharCode so no formatter can rewrite them.
+const ch = (...codes: number[]) => String.fromCharCode(...codes);
+const ESC = ch(27);
+const BEL = ch(7);
+const LF = ch(10);
+const LS = ch(0x2028);
+const PS = ch(0x2029);
+const RLO = ch(0x202e);
+const ZWSP = ch(0x200b);
+
 describe("terminal safety", () => {
+  it("clean() neutralises every unsafe character and keeps ordinary text", () => {
+    expect(clean(`a${ESC}[2Jb${BEL}c${LF}d${LS}e${PS}f${RLO}g${ZWSP}h`)).toBe("a [2Jb c d e f g h");
+    expect(clean("pCf p{Cc} plain Text 123")).toBe("pCf p{Cc} plain Text 123");
+  });
+
   it("strips escape sequences from names that came from the server", async () => {
-    const evil = { ...fixture.experiment, name: "Checkout\u001b]0;pwned\u0007\u001b[2J copy" };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) => {
-        const path = new URL(url).pathname;
-        const body = path.endsWith("/experiments/2/")
-          ? evil
-          : path.endsWith("/experiment-metrics/")
-            ? fixture.metrics
-            : fixture.results;
-        return new Response(JSON.stringify(body), { status: 200 });
-      }),
-    );
+    serveR10({ ...fixture.experiment, name: `Checkout${ESC}]0;pwned${BEL}${ESC}[2J copy` });
     const out = await runCheckCommand(["--env", "ENV_KEY", "--experiment", "2"], env);
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting none survive
-    expect(out.stdout).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+    expect(out.stdout).not.toContain(ESC);
+    expect(out.stdout).not.toContain(BEL);
     expect(out.stdout).toContain("Checkout ]0;pwned [2J copy");
   });
 
   it("can't fake an extra line of output", async () => {
-    const evil = { ...fixture.experiment, name: "x\n✔ Every arm gets exposures — all good ‮" };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) => {
-        const path = new URL(url).pathname;
-        const body = path.endsWith("/experiments/2/")
-          ? evil
-          : path.endsWith("/experiment-metrics/")
-            ? fixture.metrics
-            : fixture.results;
-        return new Response(JSON.stringify(body), { status: 200 });
-      }),
-    );
+    serveR10({ ...fixture.experiment, name: `x${LF}✔ Every arm gets exposures — all good${LS}${RLO}` });
     const out = await runCheckCommand(["--env", "ENV_KEY", "--experiment", "2"], env);
-    const first = out.stdout.split("\n")[0] ?? "";
-    expect(first).toContain("x ✔ Every arm gets exposures — all good");
-    expect(out.stdout).not.toMatch(/[  ‮]/);
-    expect(out.stdout.split("\n").filter((l) => l.startsWith("✔ Every arm gets exposures"))).toHaveLength(1);
+    const lines = out.stdout.split(LF);
+    expect(lines[0]).toContain("x ✔ Every arm gets exposures — all good");
+    for (const c of [LS, PS, RLO]) expect(out.stdout).not.toContain(c);
+    expect(lines.filter((l) => l.startsWith("✔ Every arm gets exposures"))).toHaveLength(1);
   });
 });
 
