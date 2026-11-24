@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { Replication } from "./agents.ts";
 import { paths } from "./config.ts";
+import { startDaemon } from "./daemon.ts";
 import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
 import { rescoreRun } from "./oracle/run.ts";
@@ -71,6 +72,22 @@ if (command === "prepare-tasks") {
     await oracle.close();
     await closeEvents();
   }
+} else if (command === "serve") {
+  // The arena daemon on the VM: Lab API, judge demo runs, and the study watcher.
+  const state = await ensureArenaAdmin();
+  let oracle = await launchOracleBrowser();
+  const port = Number(process.env.ARENA_API_PORT ?? 8788);
+  startDaemon({
+    adminToken: state.adminToken,
+    browser: () => oracle.browser,
+    port,
+    allowedOrigins: (process.env.ARENA_ALLOWED_ORIGINS ?? "").split(",").filter(Boolean),
+    refereeAdminKey: process.env.FLAGSMITH_REFEREE_ADMIN_KEY ?? null,
+  });
+  oracle.browser.on("disconnected", async () => {
+    oracle = await launchOracleBrowser();
+  });
+  console.log(`arena api on 127.0.0.1:${port}`);
 } else if (command === "reoracle") {
   // arena reoracle <pilot|study> <run ids...>: score finished agent runs again (oracle failures only).
   const [which = "pilot", ...ids] = args;
