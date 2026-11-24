@@ -3,6 +3,7 @@ import type { CheckResult, ExperimentSnapshot } from "@twoheads/core";
 const MARK: Record<CheckResult["status"], string> = { pass: "✔", warn: "!", fail: "✖", skip: "–" };
 
 /** Strip C0/C1 control characters (terminal escapes) from text that came from the server. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the point
 export const clean = (s: string): string => s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 
 export function renderHuman(snap: ExperimentSnapshot, checks: CheckResult[]): string {

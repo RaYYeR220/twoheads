@@ -94,6 +94,7 @@ describe("terminal safety", () => {
       }),
     );
     const out = await runCheckCommand(["--env", "ENV_KEY", "--experiment", "2"], env);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting none survive
     expect(out.stdout).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
     expect(out.stdout).toContain("Checkout]0;pwned[2J copy");
   });
