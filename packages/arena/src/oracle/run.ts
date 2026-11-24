@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ExperimentSnapshot, FlagsmithAdmin, identityFlags, loadSnapshot } from "@twoheads/core";
-import type { Browser } from "playwright";
 import { ARENA_URL } from "../config.ts";
 import type { RunSandbox } from "../provision.ts";
 import { drivers, readTarget, type TaskCard } from "../tasks/index.ts";
+import type { OracleBrowser } from "./browser.ts";
 import { confine } from "./confine.ts";
 import { eventWatermark, readEvents } from "./events.ts";
 import { envContract, serveApp, stopApp } from "./serve.ts";
@@ -51,7 +51,8 @@ async function assignedKey(
   return value === snap.feature.controlValue ? "control" : null;
 }
 
-export async function runOracle(run: OracleRun, browser: Browser): Promise<OracleVerdict> {
+export async function runOracle(run: OracleRun, oracle: OracleBrowser): Promise<OracleVerdict> {
+  const { browser } = oracle;
   const snap = await findExperiment(run.sandbox, run.card.flagName);
   const metric =
     snap?.metrics.find((m) => m.expectedDirection === "increase" || m.expectedDirection === "decrease") ??
@@ -75,10 +76,11 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
     );
     bootOk = app.booted;
     try {
-      if (app.booted) {
+      if (app.booted && app.ip) {
+        const appUrl = await oracle.forward(app.ip, app.port);
         for (let i = 0; i < ORACLE_VISITORS; i++) {
           const ctx = await browser.newContext({ serviceWorkers: "block" });
-          await confine(ctx, app.url);
+          await confine(ctx, appUrl);
           const page = await ctx.newPage();
           const visit: Visit = { index: i, t0: Date.now(), t1: 0, seen: null, converted: i % 2 === 0 };
           const pageErrors: string[] = [];
@@ -90,7 +92,7 @@ export async function runOracle(run: OracleRun, browser: Browser): Promise<Oracl
             if (m.type() === "error" && pageErrors.length < 3) pageErrors.push(m.text().slice(0, 200));
           });
           try {
-            await page.goto(app.url, { waitUntil: "networkidle", timeout: 45_000 });
+            await page.goto(appUrl, { waitUntil: "networkidle", timeout: 45_000 });
             visit.seen = await readTarget(page, run.card);
             // Evidence: what the first visitors saw (the Lab shows both arms side by side).
             if (i < 4)

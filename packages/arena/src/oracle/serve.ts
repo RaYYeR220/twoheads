@@ -15,7 +15,9 @@ export function envContract(sandbox: { envKey: string; serverKey: string }): Rec
 
 export interface ServedApp {
   container: Docker.Container;
-  url: string;
+  /** Address on the agents network (the oracle browser reaches it through a localhost forward). */
+  ip: string | null;
+  port: number;
   booted: boolean;
 }
 
@@ -65,7 +67,7 @@ export async function serveApp(
   const booted = hostPort !== null && (await waitForHttp(healthUrl, card.bootTimeoutSec * 1000));
   const info = await container.inspect();
   const ip = info.NetworkSettings.Networks[ARENA_NETWORK]?.IPAddress;
-  return { container, url: ip ? `http://${ip}:${card.port}/` : `http://127.0.0.1:${hostPort}/`, booted };
+  return { container, ip: ip ?? null, port: card.port, booted };
 }
 
 export async function stopApp(app: ServedApp) {

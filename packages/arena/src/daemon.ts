@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FlagsmithAdmin, loadSnapshot } from "@twoheads/core";
-import type { Browser } from "playwright";
 import type { Replication } from "./agents.ts";
 import { type DemoQueue, startApi } from "./api.ts";
 import { paths } from "./config.ts";
 import { assess } from "./decision.ts";
+import type { OracleBrowser } from "./oracle/browser.ts";
 import type { Arm } from "./prompt.ts";
 import { runOne } from "./run.ts";
 import { Store } from "./store.ts";
@@ -17,7 +17,7 @@ export const DEMO_LIMITS = { perClientPerHour: 3, perDay: 40, budgetUsd: 5 };
 export function demoQueue(opts: {
   store: Store;
   adminToken: string;
-  browser: () => Browser;
+  oracle: () => OracleBrowser;
   now?: () => number;
   run?: typeof runOne;
 }): DemoQueue {
@@ -54,7 +54,7 @@ export function demoQueue(opts: {
         task,
         arm,
         adminToken: opts.adminToken,
-        browser: opts.browser(),
+        oracle: opts.oracle(),
       })
         .then((rec) => {
           opts.store.score(id, rec);
@@ -113,7 +113,7 @@ export async function watchOnce(adminKey: string, file = join(paths.runs, "..", 
 
 export function startDaemon(opts: {
   adminToken: string;
-  browser: () => Browser;
+  oracle: () => OracleBrowser;
   port: number;
   allowedOrigins: string[];
   refereeAdminKey: string | null;
@@ -123,7 +123,7 @@ export function startDaemon(opts: {
   const api = startApi({
     store,
     demoStore,
-    demo: demoQueue({ store: demoStore, adminToken: opts.adminToken, browser: opts.browser }),
+    demo: demoQueue({ store: demoStore, adminToken: opts.adminToken, oracle: opts.oracle }),
     allowedOrigins: opts.allowedOrigins,
     port: opts.port,
   });

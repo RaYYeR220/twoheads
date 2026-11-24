@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FlagsmithAdmin } from "@twoheads/core";
-import type { Browser } from "playwright";
 import { AGENTS } from "./agents.ts";
 import { ARENA_URL, paths } from "./config.ts";
+import type { OracleBrowser } from "./oracle/browser.ts";
 import { runOracle } from "./oracle/run.ts";
 import type { OracleVerdict } from "./oracle/types.ts";
 import type { RunSandbox } from "./provision.ts";
@@ -45,7 +45,7 @@ export async function reoracle(opts: {
   runId: string;
   storeRunId: string;
   task: TaskCard;
-  browser: Browser;
+  oracle: OracleBrowser;
 }): Promise<OracleVerdict> {
   const dir = join(paths.runs, opts.runId);
   const sandbox = await sandboxOf(dir);
@@ -62,7 +62,7 @@ export async function reoracle(opts: {
   try {
     verdict = await runOracle(
       { runId: opts.runId, card: opts.task, sandbox, workdir: join(dir, "work"), dir },
-      opts.browser,
+      opts.oracle,
     );
   } catch (e) {
     verdict = oracleError();

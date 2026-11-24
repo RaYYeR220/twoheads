@@ -61,7 +61,7 @@ if (command === "prepare-tasks") {
             task: i.task,
             arm: i.promptArm,
             adminToken: state.adminToken,
-            browser: oracle.browser,
+            oracle,
           }),
         log: (l) => console.log(l),
       },
@@ -150,7 +150,7 @@ if (command === "prepare-tasks") {
             task: i.task,
             arm: i.promptArm,
             adminToken: state.adminToken,
-            browser: oracle.browser,
+            oracle,
           }),
         spentUsd: spent,
         budgetUsd: Number(process.env.ARENA_BUDGET_USD ?? 30),
@@ -175,7 +175,7 @@ if (command === "prepare-tasks") {
   const port = Number(process.env.ARENA_API_PORT ?? 8788);
   startDaemon({
     adminToken: state.adminToken,
-    browser: () => oracle.browser,
+    oracle: () => oracle,
     port,
     allowedOrigins: (process.env.ARENA_ALLOWED_ORIGINS ?? "").split(",").filter(Boolean),
     refereeAdminKey: process.env.FLAGSMITH_REFEREE_ADMIN_KEY ?? null,
@@ -205,7 +205,7 @@ if (command === "prepare-tasks") {
         runId: which === "pilot" ? `pilot-${id}` : id,
         storeRunId: id,
         task,
-        browser: oracle.browser,
+        oracle,
       });
       console.log(
         id,
@@ -246,7 +246,6 @@ if (command === "prepare-tasks") {
   if (!task) throw new Error(`unknown task ${taskId}`);
   const state = await ensureArenaAdmin();
   const oracle = await launchOracleBrowser();
-  const browser = oracle.browser;
   try {
     const rec = await runOne({
       runId: `${task.id}-${Date.now().toString(36)}`,
@@ -254,7 +253,7 @@ if (command === "prepare-tasks") {
       task,
       arm: arm as Arm,
       adminToken: state.adminToken,
-      browser,
+      oracle,
     });
     console.log(
       JSON.stringify(

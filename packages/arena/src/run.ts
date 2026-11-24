@@ -1,9 +1,9 @@
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Browser } from "playwright";
 import { type AgentResult, type Replication, runAgent } from "./agents.ts";
 import { ARENA_URL, paths } from "./config.ts";
 import { runToCompletion } from "./docker.ts";
+import type { OracleBrowser } from "./oracle/browser.ts";
 import { runOracle } from "./oracle/run.ts";
 import type { OracleVerdict } from "./oracle/types.ts";
 import { taskAppDir } from "./prepare.ts";
@@ -44,7 +44,7 @@ export async function runOne(opts: {
   task: TaskCard;
   arm: Arm;
   adminToken: string;
-  browser: Browser;
+  oracle: OracleBrowser;
 }): Promise<RunRecord> {
   const startedAt = new Date().toISOString();
   const dir = join(paths.runs, opts.runId);
@@ -112,7 +112,7 @@ export async function runOne(opts: {
   try {
     verdict = await runOracle(
       { runId: opts.runId, card: opts.task, sandbox, workdir: work, dir },
-      opts.browser,
+      opts.oracle,
     );
   } catch (e) {
     error = `oracle: ${String(e).slice(0, 400)}`;

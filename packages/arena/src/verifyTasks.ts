@@ -27,12 +27,13 @@ export async function verifyTasks(only: string[] = []) {
       const app = await serveApp(card, work, {}, `th-verify-${card.id}-${Date.now()}`, join(dir, "app.log"));
       const visits: unknown[] = [];
       try {
-        if (app.booted) {
+        if (app.booted && app.ip) {
+          const appUrl = await oracle.forward(app.ip, app.port);
           for (let n = 0; n < 2; n++) {
             const ctx = await browser.newContext();
             const page = await ctx.newPage();
             try {
-              await page.goto(app.url, { waitUntil: "networkidle", timeout: 60_000 });
+              await page.goto(appUrl, { waitUntil: "networkidle", timeout: 60_000 });
               const seen = await readTarget(page, card);
               await drivers[card.driver]?.(page, n);
               visits.push({ n, seen, converted: true });
