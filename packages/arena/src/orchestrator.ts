@@ -81,9 +81,14 @@ async function drive(deps: OrchestratorDeps, id: string): Promise<void> {
     run = deps.store.get(id) as StoredRun;
   }
   if (run.status === "assigned") {
-    const record = await execute(deps, run, run.arm as Arm);
+    let record = await execute(deps, run, run.arm as Arm);
+    // Pre-registered: a run whose agent never reached its model is retried (same id, same arm), twice at most.
+    for (let retry = 0; retry < 2 && record.verdict.class === "agent_unavailable"; retry++) {
+      deps.log?.(`${run.id} agent made no model call; retrying`);
+      record = await execute(deps, run, run.arm as Arm);
+    }
     deps.store.score(run.id, record);
-    if (record.verdict.class === "oracle_error") {
+    if (record.verdict.class === "oracle_error" || record.verdict.class === "agent_unavailable") {
       // A harness failure is not an outcome of the arm: hold it back and score it again later.
       deps.store.hold(run.id);
       deps.log?.(`${run.id} held: oracle failed (${record.error ?? "unknown"})`);

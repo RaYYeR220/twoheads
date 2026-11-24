@@ -113,6 +113,33 @@ describe("orchestrate", () => {
     expect(store.list().map((r) => r.record?.verdict.class)).toEqual(["agent_timeout", "agent_timeout"]);
   });
 
+  it("retries a run whose agent never reached its model, in the same arm, and holds it after three tries", async () => {
+    const { fs, store, referee } = setup(() => "verify");
+    let calls = 0;
+    const flaky = async (i: ExecuteInput) => {
+      calls += 1;
+      return record(i, verdict(calls < 2 ? { trustworthy: false, class: "agent_unavailable" } : {}));
+    };
+    await orchestrate(
+      { store, referee, tasks, execute: flaky },
+      { replication: "open-model", count: 1, concurrency: 1, mode: "main" },
+    );
+    expect(calls).toBe(2);
+    expect(store.list()[0]?.record?.verdict.class).toBe("ok");
+    expect(store.list()[0]?.arm).toBe("verify");
+
+    const { store: s2, referee: r2, fs: fs2 } = setup();
+    const dead = async (i: ExecuteInput) =>
+      record(i, verdict({ trustworthy: false, class: "agent_unavailable" }));
+    await orchestrate(
+      { store: s2, referee: r2, tasks, execute: dead },
+      { replication: "open-model", count: 1, concurrency: 1, mode: "main" },
+    );
+    expect(s2.list()[0]?.status).toBe("held");
+    expect(fs2.events).toHaveLength(0);
+    expect(fs.events.length).toBeGreaterThan(0);
+  });
+
   it("stops starting runs once the budget is spent", async () => {
     const { store, referee } = setup();
     let spent = 0;

@@ -13,6 +13,8 @@ export interface AgentResult {
   tokens: number | null;
   costUsd: number | null;
   toolErrors: number;
+  /** Model turns the agent completed; 0 means it never got a single answer from its model. */
+  steps: number;
   transcriptPath: string;
 }
 
@@ -28,7 +30,12 @@ interface AgentSpec {
   model: string;
   command: string;
   env: () => Record<string, string>;
-  parse: (transcript: string) => { tokens: number | null; costUsd: number | null; toolErrors: number };
+  parse: (transcript: string) => {
+    tokens: number | null;
+    costUsd: number | null;
+    toolErrors: number;
+    steps: number;
+  };
 }
 
 const lines = (text: string) =>
@@ -63,7 +70,8 @@ export function parseClaude(text: string) {
     walk(l, (o) => {
       if (o.type === "tool_result" && o.is_error === true) toolErrors += 1;
     });
-  if (!result) return { tokens: null, costUsd: null, toolErrors };
+  const steps = lines(text).filter((l) => l.type === "assistant").length;
+  if (!result) return { tokens: null, costUsd: null, toolErrors, steps };
   const u = (result.usage ?? {}) as Record<string, unknown>;
   const tokens =
     num(u.input_tokens) +
@@ -74,6 +82,7 @@ export function parseClaude(text: string) {
     tokens,
     costUsd: typeof result.total_cost_usd === "number" ? result.total_cost_usd : null,
     toolErrors,
+    steps,
   };
 }
 
@@ -83,7 +92,9 @@ export function parseOpencode(text: string) {
   let sawUsage = false;
   let toolErrors = 0;
   const seenSteps = new Set<string>();
-  for (const l of lines(text)) {
+  const parsed = lines(text);
+  const steps = parsed.filter((l) => l.type === "step_finish").length;
+  for (const l of parsed) {
     walk(l, (o) => {
       const t = o.tokens as Record<string, unknown> | undefined;
       if (t && typeof t === "object" && "input" in t && "output" in t) {
@@ -99,7 +110,7 @@ export function parseOpencode(text: string) {
       if (o.type === "tool" && state && state.status === "error") toolErrors += 1;
     });
   }
-  return { tokens: sawUsage ? tokens : null, costUsd: sawUsage ? cost : null, toolErrors };
+  return { tokens: sawUsage ? tokens : null, costUsd: sawUsage ? cost : null, toolErrors, steps };
 }
 
 export const AGENTS: Record<Replication, AgentSpec> = {

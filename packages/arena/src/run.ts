@@ -95,6 +95,23 @@ export async function runOne(opts: {
   rmSync(diffDir, { recursive: true, force: true });
 
   let verdict: OracleVerdict;
+  if (agent && agent.steps === 0) {
+    // The agent never got one answer from its model (provider or network failure): nothing the arm
+    // caused happened yet, so the run is retried under the same id instead of being scored.
+    const record: RunRecord = {
+      runId: opts.runId,
+      replication: opts.replication,
+      task: opts.task.id,
+      arm: opts.arm,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      agent: (({ transcriptPath: _t, ...a }) => a)(agent),
+      verdict: { ...oracleError(), class: "agent_unavailable" },
+      error: "agent made no model call",
+    };
+    writeFileSync(join(dir, "run.json"), JSON.stringify(record, null, 2));
+    return record;
+  }
   try {
     verdict = await runOracle(
       { runId: opts.runId, card: opts.task, sandbox, workdir: work, dir },

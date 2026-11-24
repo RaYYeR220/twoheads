@@ -55,7 +55,9 @@ export function runDetail(store: Store, id: string, dirName = id) {
     ...runSummary(run),
     error: run.record?.error ? redact(run.record.error, secrets) : null,
     agent: run.record?.agent ?? null,
-    details: run.record?.verdict.details ?? null,
+    details: run.record
+      ? (JSON.parse(redact(JSON.stringify(run.record.verdict.details), secrets)) as unknown)
+      : null,
     experiment: o?.experiment ?? null,
     diff: diff ? redact(diff, secrets).split("\n").slice(0, MAX_DIFF_LINES).join("\n") : null,
     diffTruncated: diff ? diff.split("\n").length > MAX_DIFF_LINES : false,
