@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Replication } from "./agents.ts";
 import { paths } from "./config.ts";
@@ -10,6 +11,8 @@ import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
 import { ensureArenaAdmin, provisionRun } from "./provision.ts";
 import type { Referee } from "./referee.ts";
+import { refereeFromEnv } from "./referee.ts";
+import { createStudyExperiment, REPLICATIONS, setupReferee } from "./refereeSetup.ts";
 import { reoracle } from "./reoracle.ts";
 import { runOne } from "./run.ts";
 import { Store } from "./store.ts";
@@ -68,6 +71,98 @@ if (command === "prepare-tasks") {
         mode: "main",
       },
     );
+  } finally {
+    await oracle.close();
+    await closeEvents();
+  }
+} else if (command === "referee-setup") {
+  // arena referee-setup <organisationId> [aa|main]: create the referee project on Flagsmith and one
+  // experiment per replication (created, not started: starting is a separate, deliberate step).
+  const [orgId, phase = "aa"] = args;
+  const baseUrl = process.env.FLAGSMITH_REFEREE_API_URL ?? "https://api.flagsmith.com";
+  const adminKey = process.env.FLAGSMITH_REFEREE_ADMIN_KEY;
+  if (!adminKey || !orgId)
+    throw new Error("usage: FLAGSMITH_REFEREE_ADMIN_KEY=... arena referee-setup <organisationId> [aa|main]");
+  const layout = await setupReferee({
+    baseUrl,
+    adminKey,
+    organisationId: Number(orgId),
+    warehouse: { warehouse_type: process.env.FLAGSMITH_REFEREE_WAREHOUSE ?? "flagsmith", config: {} },
+  });
+  const file = join(paths.runs, "..", "referee.json");
+  const existing = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { baseUrl, experiments: {} };
+  for (const rep of phase === "aa" ? (["open-model"] as const) : REPLICATIONS) {
+    const id = await createStudyExperiment({
+      baseUrl,
+      adminKey,
+      layout,
+      replication: rep,
+      name:
+        phase === "aa"
+          ? "A/A check (both arms get the official prompt)"
+          : "Does a verify step make agent-built experiments trustworthy?",
+      hypothesis:
+        phase === "aa"
+          ? "Both arms run the same prompt; no difference expected. Checks assignment and noise."
+          : "Adding the Twoheads verify step to Flagsmith's set-up prompt raises the share of trustworthy agent-built experiments. See docs/pre-registration.md.",
+    });
+    existing.experiments[rep] = { envKey: layout.environments[rep].envKey, experimentId: id, label: phase };
+  }
+  writeFileSync(file, JSON.stringify(existing, null, 2));
+  const keys = Object.fromEntries(REPLICATIONS.map((r) => [r, layout.environments[r].serverKey]));
+  writeFileSync(join(paths.runs, "..", "referee-keys.json"), JSON.stringify(keys), { mode: 0o600 });
+  console.log(
+    JSON.stringify(
+      { projectId: layout.projectId, featureId: layout.featureId, experiments: existing.experiments },
+      null,
+      2,
+    ),
+  );
+} else if (command === "study") {
+  // arena study <open-model|claude-code> <count> <concurrency> [main|aa]: runs scored for real,
+  // with Flagsmith assigning arms. Keys: FLAGSMITH_REFEREE_KEY_* or referee-keys.json.
+  const [replication = "open-model", count = "10", concurrency = "3", mode = "main"] = args;
+  const keyFile = join(paths.runs, "..", "referee-keys.json");
+  if (existsSync(keyFile)) {
+    const k = JSON.parse(readFileSync(keyFile, "utf8")) as Record<string, string>;
+    process.env.FLAGSMITH_REFEREE_KEY_CLAUDE_CODE ??= k["claude-code"];
+    process.env.FLAGSMITH_REFEREE_KEY_OPEN_MODEL ??= k["open-model"];
+  }
+  const referee = refereeFromEnv();
+  const state = await ensureArenaAdmin();
+  const oracle = await launchOracleBrowser();
+  const store = new Store(paths.db);
+  const spent = () =>
+    store
+      .list()
+      .reduce((s, r) => s + (r.replication === "open-model" ? (r.record?.agent?.costUsd ?? 0) : 0), 0);
+  try {
+    const res = await orchestrate(
+      {
+        store,
+        referee,
+        tasks: loadTasks(),
+        execute: (i) =>
+          runOne({
+            runId: i.runId,
+            replication: i.replication,
+            task: i.task,
+            arm: i.promptArm,
+            adminToken: state.adminToken,
+            browser: oracle.browser,
+          }),
+        spentUsd: spent,
+        budgetUsd: Number(process.env.ARENA_BUDGET_USD ?? 30),
+        log: (l) => console.log(new Date().toISOString(), l),
+      },
+      {
+        replication: replication as Replication,
+        count: Number(count),
+        concurrency: Number(concurrency),
+        mode: mode as "main" | "aa",
+      },
+    );
+    console.log(JSON.stringify(res));
   } finally {
     await oracle.close();
     await closeEvents();

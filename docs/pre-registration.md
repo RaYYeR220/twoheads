@@ -41,14 +41,14 @@ all of these hold:
 
 ## Metrics (per replication environment)
 
-| Metric | Event | Aggregation | Role |
-|---|---|---|---|
-| Trustworthy run | `run_trustworthy` | occurrence | primary, expected to increase |
-| Agent tokens | `agent_tokens` | mean | guardrail, must not increase |
-| Agent minutes | `agent_minutes` | mean | guardrail, must not increase |
-| Wired run | `run_wired` | occurrence | secondary |
-| Synthetic winner left on the dashboard | `run_synthetic_winner` | occurrence | secondary |
-| Tool errors | `tool_errors` | mean | secondary |
+| Metric                                 | Event                  | Aggregation | Role                          |
+| -------------------------------------- | ---------------------- | ----------- | ----------------------------- |
+| Trustworthy run                        | `run_trustworthy`      | occurrence  | primary, expected to increase |
+| Agent tokens                           | `agent_tokens`         | mean        | guardrail, must not increase  |
+| Agent minutes                          | `agent_minutes`        | mean        | guardrail, must not increase  |
+| Wired run                              | `run_wired`            | occurrence  | secondary                     |
+| Synthetic winner left on the dashboard | `run_synthetic_winner` | occurrence  | secondary                     |
+| Tool errors                            | `tool_errors`          | mean        | secondary                     |
 
 ## Sample size and stopping
 
