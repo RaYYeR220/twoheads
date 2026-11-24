@@ -10,6 +10,9 @@ import {
 } from "@twoheads/core";
 import { z } from "zod";
 
+const envKey = z.string().regex(/^[A-Za-z0-9_.-]{1,64}$/, "an environment key");
+const experimentId = z.number().int().positive();
+
 export interface ToolDeps {
   admin: FlagsmithAdmin;
   approvals: ApprovalStore;
@@ -50,9 +53,9 @@ export function registerTools(server: McpServer, deps: ToolDeps) {
       description:
         "Read one experiment and say whether it can actually pick a winner: running, keyed variants, metric event, exposures in every arm, sample ratio, a winner that only simulated traffic produced, sample size. Read-only.",
       inputSchema: {
-        env_key: z.string(),
+        env_key: envKey,
         flag: z.string().optional(),
-        experiment_id: z.number().int().optional(),
+        experiment_id: experimentId.optional(),
         synthetic: z.boolean().optional().describe("true if all traffic so far is simulated"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
@@ -83,7 +86,7 @@ export function registerTools(server: McpServer, deps: ToolDeps) {
       title: "Recompute experiment results",
       description:
         "Ask Flagsmith to recompute an experiment's results (at most every 5 minutes) and return them.",
-      inputSchema: { env_key: z.string(), experiment_id: z.number().int() },
+      inputSchema: { env_key: envKey, experiment_id: experimentId },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
     async ({ env_key, experiment_id }) => {
@@ -103,8 +106,8 @@ export function registerTools(server: McpServer, deps: ToolDeps) {
       description:
         "Starting, pausing or completing an experiment changes what real users see, so it never happens on the agent's say-so. This files a pre-registration card for a person to approve; after approval, call execute_approved_change.",
       inputSchema: {
-        env_key: z.string(),
-        experiment_id: z.number().int(),
+        env_key: envKey,
+        experiment_id: experimentId,
         action: z.enum(["start", "pause", "complete"]),
         rollout: z
           .object({ decision: z.enum(["control", "variant", "disable"]), variant_key: z.string().optional() })
@@ -148,7 +151,7 @@ export function registerTools(server: McpServer, deps: ToolDeps) {
       title: "Carry out a change a person approved",
       description:
         "Runs exactly the start / pause / complete a person approved, once. Refuses anything unapproved, expired, already used, or different from what was approved.",
-      inputSchema: { approval_id: z.string() },
+      inputSchema: { approval_id: z.string().regex(/^[A-Za-z0-9_-]{6,32}$/) },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
     async ({ approval_id }) => {

@@ -9,6 +9,7 @@ import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
 import { ensureArenaAdmin, provisionRun } from "./provision.ts";
 import type { Referee } from "./referee.ts";
+import { reoracle } from "./reoracle.ts";
 import { runOne } from "./run.ts";
 import { Store } from "./store.ts";
 import { loadTasks } from "./tasks/index.ts";
@@ -66,6 +67,47 @@ if (command === "prepare-tasks") {
         mode: "main",
       },
     );
+  } finally {
+    await oracle.close();
+    await closeEvents();
+  }
+} else if (command === "reoracle") {
+  // arena reoracle <pilot|study> <run ids...>: score finished agent runs again (oracle failures only).
+  const [which = "pilot", ...ids] = args;
+  const store = new Store(join(paths.runs, "..", which === "pilot" ? "pilot.sqlite" : "runs.sqlite"));
+  const oracle = await launchOracleBrowser();
+  try {
+    const targets = ids.length
+      ? ids
+      : store
+          .list()
+          .filter((r) => r.status === "held" || r.record?.verdict.class === "agent_error")
+          .map((r) => r.id);
+    for (const id of targets) {
+      const run = store.get(id);
+      const task = loadTasks().find((t) => t.id === run?.task);
+      if (!run || !task) continue;
+      const v = await reoracle({
+        store,
+        runId: which === "pilot" ? `pilot-${id}` : id,
+        storeRunId: id,
+        task,
+        browser: oracle.browser,
+      });
+      console.log(
+        id,
+        run.arm,
+        task.id,
+        "->",
+        v.class,
+        JSON.stringify({
+          visitsOk: v.details.visitsOk,
+          problems: v.details.problems,
+          armsSeen: v.details.armsSeen,
+          chance: v.details.agentChanceToWin,
+        }),
+      );
+    }
   } finally {
     await oracle.close();
     await closeEvents();

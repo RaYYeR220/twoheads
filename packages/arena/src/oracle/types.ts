@@ -32,6 +32,7 @@ export type FailureClass =
   | "ok"
   | "agent_error"
   | "agent_timeout"
+  | "oracle_error"
   | "no_experiment"
   | "not_running"
   | "app_not_starting"

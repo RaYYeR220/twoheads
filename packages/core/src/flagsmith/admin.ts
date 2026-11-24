@@ -25,6 +25,12 @@ export interface FlagsmithAdminOptions {
 }
 
 type Json = Record<string, unknown>;
+
+/** One URL path segment, always encoded: ids and keys can never add path components. */
+const seg = (v: string | number) => encodeURIComponent(String(v));
+
+/** Shape of a Flagsmith environment key (client-side) or server-side key. */
+export const ENV_KEY_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 interface Page<T> {
   results: T[];
 }
@@ -76,16 +82,19 @@ export class FlagsmithAdmin {
     return this.#post<{ id: number; api_key: string; name: string }>("/environments/", { name, project });
   }
   createMasterKey(organisation: number, name: string) {
-    return this.#post<{ key: string; prefix: string }>(`/organisations/${organisation}/master-api-keys/`, {
-      name,
-      is_admin: true,
-    });
+    return this.#post<{ key: string; prefix: string }>(
+      `/organisations/${seg(organisation)}/master-api-keys/`,
+      {
+        name,
+        is_admin: true,
+      },
+    );
   }
   createServerKey(envKey: string, name: string) {
-    return this.#post<{ key: string; name: string }>(`/environments/${envKey}/api-keys/`, { name });
+    return this.#post<{ key: string; name: string }>(`/environments/${seg(envKey)}/api-keys/`, { name });
   }
   connectDbWarehouse(envKey: string) {
-    return this.#post<{ id: number; status: string }>(`/environments/${envKey}/warehouse-connections/`, {
+    return this.#post<{ id: number; status: string }>(`/environments/${seg(envKey)}/warehouse-connections/`, {
       warehouse_type: "postgres",
       config: { source: "flagsmith_database" },
     });
@@ -93,20 +102,22 @@ export class FlagsmithAdmin {
 
   // experiments
   listExperiments(envKey: string) {
-    return this.#get<Page<Json>>(`/environments/${envKey}/experiments/`);
+    return this.#get<Page<Json>>(`/environments/${seg(envKey)}/experiments/`);
   }
   getExperiment(envKey: string, id: number) {
-    return this.#get<Json>(`/environments/${envKey}/experiments/${id}/`);
+    return this.#get<Json>(`/environments/${seg(envKey)}/experiments/${seg(id)}/`);
   }
   listMetrics(envKey: string) {
-    return this.#get<Page<Json>>(`/environments/${envKey}/experiment-metrics/`);
+    return this.#get<Page<Json>>(`/environments/${seg(envKey)}/experiment-metrics/`);
   }
   getResults(envKey: string, id: number) {
-    return this.#get<{ results: Json | null }>(`/environments/${envKey}/experiments/${id}/results/`);
+    return this.#get<{ results: Json | null }>(
+      `/environments/${seg(envKey)}/experiments/${seg(id)}/results/`,
+    );
   }
   async refreshResults(envKey: string, id: number): Promise<"accepted" | "throttled" | "not_allowed"> {
     try {
-      await this.#post(`/environments/${envKey}/experiments/${id}/results/refresh/`);
+      await this.#post(`/environments/${seg(envKey)}/experiments/${seg(id)}/results/refresh/`);
       return "accepted";
     } catch (e) {
       if (e instanceof FlagsmithApiError && e.status === 429) return "throttled";
@@ -115,15 +126,17 @@ export class FlagsmithAdmin {
     }
   }
   start(envKey: string, id: number) {
-    return this.#post<Json>(`/environments/${envKey}/experiments/${id}/start/`);
+    return this.#post<Json>(`/environments/${seg(envKey)}/experiments/${seg(id)}/start/`);
   }
   pause(envKey: string, id: number) {
-    return this.#post<Json>(`/environments/${envKey}/experiments/${id}/pause/`);
+    return this.#post<Json>(`/environments/${seg(envKey)}/experiments/${seg(id)}/pause/`);
   }
   complete(envKey: string, id: number, decision: RolloutDecision) {
-    return this.#post<Json>(`/environments/${envKey}/experiments/${id}/complete/`, decision);
+    return this.#post<Json>(`/environments/${seg(envKey)}/experiments/${seg(id)}/complete/`, decision);
   }
   updateHypothesis(envKey: string, id: number, hypothesis: string) {
-    return this.request<Json>("PATCH", `/environments/${envKey}/experiments/${id}/`, { hypothesis });
+    return this.request<Json>("PATCH", `/environments/${seg(envKey)}/experiments/${seg(id)}/`, {
+      hypothesis,
+    });
   }
 }

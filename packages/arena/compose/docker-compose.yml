@@ -1,14 +1,15 @@
 # The arena: a self-hosted Flagsmith where every agent run gets its own organisation.
 # Same services as Flagsmith's official docker-compose.yml, pinned to one image tag.
 #
-# Two networks:
+# Networks:
 #   backend - Postgres and Flagsmith's workers; internal, never reachable from an agent.
-#   agents  - Flagsmith's API only; agent and app containers join this one (egress allowed for LLM APIs
-#             and package registries).
-# Postgres is published on 127.0.0.1 only, for the oracle on the host (read-only role, events table only).
+#   agents  - Flagsmith's API only; agent, app and oracle-browser containers join this one (egress
+#             allowed for LLM APIs and package registries).
+#   dbport  - Postgres alone, only so its port can be published on 127.0.0.1 for the oracle on the
+#             host (internal networks can't publish ports). Read-only role, events table only.
 #
-# Required in .env next to this file (see .env.example): ARENA_DB_PASSWORD, ARENA_DJANGO_SECRET,
-# ARENA_WAREHOUSE_SECRET.
+# Required in .env next to this file (up.sh generates it): ARENA_DB_PASSWORD, ARENA_DJANGO_SECRET,
+# ARENA_WAREHOUSE_SECRET, ARENA_ORACLE_DB_PASSWORD.
 name: twoheads-arena
 
 x-flagsmith-env: &flagsmith-env
@@ -31,6 +32,8 @@ networks:
     internal: true
   agents:
     name: twoheads-arena-agents
+  dbport:
+    name: twoheads-arena-dbport
 
 services:
   postgres:
@@ -41,7 +44,7 @@ services:
       POSTGRES_DB: flagsmith
     volumes:
       - pgdata:/var/lib/postgresql/data
-    networks: [backend]
+    networks: [backend, dbport]
     ports:
       - "127.0.0.1:55432:5432"
     healthcheck:

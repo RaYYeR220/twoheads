@@ -52,7 +52,7 @@ export async function runApproveCommand(argv: string[], env: Env, term: Terminal
   if (!req) return { code: 2, stdout: "", stderr: `No request ${clean(id)}.\n` };
   term.print(
     [
-      `Request ${req.id}: ${req.action.toUpperCase()} experiment ${req.experimentId}`,
+      `Request ${req.id}: ${req.action.toUpperCase()} experiment ${req.experimentId} in environment ${clean(req.envKey)}`,
       req.rollout ? `Roll out: ${clean(req.rollout.decision)} ${clean(req.rollout.variantKey ?? "")}` : "",
       `Hypothesis: ${clean(req.card.hypothesis)}`,
       `Primary metric: ${clean(req.card.primaryMetric)}`,

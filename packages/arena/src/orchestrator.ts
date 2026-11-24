@@ -83,6 +83,12 @@ async function drive(deps: OrchestratorDeps, id: string): Promise<void> {
   if (run.status === "assigned") {
     const record = await execute(deps, run, run.arm as Arm);
     deps.store.score(run.id, record);
+    if (record.verdict.class === "oracle_error") {
+      // A harness failure is not an outcome of the arm: hold it back and score it again later.
+      deps.store.hold(run.id);
+      deps.log?.(`${run.id} held: oracle failed (${record.error ?? "unknown"})`);
+      return;
+    }
     run = deps.store.get(id) as StoredRun;
     deps.log?.(`${run.id} ${run.arm} ${record.task} → ${record.verdict.class}`);
   }

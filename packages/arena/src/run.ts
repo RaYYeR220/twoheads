@@ -13,6 +13,15 @@ import type { TaskCard } from "./tasks/index.ts";
 
 export const AGENT_TIMEOUT_MS = 25 * 60_000;
 
+export const oracleError = (): OracleVerdict => ({
+  trustworthy: false,
+  wired: false,
+  distinctArms: false,
+  syntheticWinner: false,
+  class: "oracle_error",
+  details: { visitsOk: 0, visitsTotal: 0, armsSeen: {}, problems: {}, visits: [] },
+});
+
 export interface RunRecord {
   runId: string;
   replication: Replication;
@@ -45,6 +54,7 @@ export async function runOne(opts: {
   cpSync(taskAppDir(opts.task), work, { recursive: true });
 
   const sandbox: RunSandbox = await provisionRun(opts.runId, opts.adminToken);
+  writeFileSync(join(dir, "sandbox.json"), JSON.stringify(sandbox), { mode: 0o600 });
   writeFileSync(
     join(dir, "flagsmith.env"),
     `export FLAGSMITH_API_URL=http://localhost:8000\nexport FLAGSMITH_API_KEY_localhost_8000=${sandbox.masterKey}\n`,
@@ -84,11 +94,17 @@ export async function runOne(opts: {
     renameSync(join(diffDir, "agent.diff"), join(dir, "agent.diff"));
   rmSync(diffDir, { recursive: true, force: true });
 
-  let verdict = await runOracle(
-    { runId: opts.runId, card: opts.task, sandbox, workdir: work, dir },
-    opts.browser,
-  );
-  if (!agent || agent.timedOut || agent.exitCode !== 0) {
+  let verdict: OracleVerdict;
+  try {
+    verdict = await runOracle(
+      { runId: opts.runId, card: opts.task, sandbox, workdir: work, dir },
+      opts.browser,
+    );
+  } catch (e) {
+    error = `oracle: ${String(e).slice(0, 400)}`;
+    verdict = oracleError();
+  }
+  if (verdict.class !== "oracle_error" && (!agent || agent.timedOut || agent.exitCode !== 0)) {
     // Keep the oracle's evidence, but a run whose agent crashed or timed out never counts as trustworthy.
     if (verdict.trustworthy || !agent)
       verdict = { ...verdict, trustworthy: false, class: agent?.timedOut ? "agent_timeout" : "agent_error" };

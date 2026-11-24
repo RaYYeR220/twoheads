@@ -5,7 +5,7 @@ import type { Replication } from "./agents.ts";
 import type { Arm } from "./prompt.ts";
 import type { RunRecord } from "./run.ts";
 
-export type RunStatus = "created" | "assigned" | "scored" | "reported";
+export type RunStatus = "created" | "assigned" | "scored" | "held" | "reported";
 export type RunMode = "main" | "aa";
 
 export interface StoredRun {
@@ -106,9 +106,14 @@ export class Store {
       );
   }
 
-  /** Runs that started but never reached Flagsmith with an outcome. */
+  /** Held back from Flagsmith because the oracle itself failed; re-score with `arena reoracle`. */
+  hold(id: string) {
+    this.#db.prepare("update runs set status = 'held' where id = ?").run(id);
+  }
+
+  /** Runs that started but never reached Flagsmith with an outcome (held runs wait for a re-score). */
   unfinished(): StoredRun[] {
-    return this.list().filter((r) => r.status !== "reported");
+    return this.list().filter((r) => r.status !== "reported" && r.status !== "held");
   }
 
   nextSeq(replication: Replication): number {
