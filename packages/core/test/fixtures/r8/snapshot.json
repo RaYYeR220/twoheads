@@ -1,0 +1,151 @@
+{
+  "experiment": {
+    "id": 1,
+    "feature": {
+      "id": 2,
+      "name": "checkout_button_copy",
+      "type": "MULTIVARIATE",
+      "initial_value": "control",
+      "multivariate_options": [
+        {
+          "id": 1,
+          "uuid": "542f028a-d739-4299-a0f7-1aec8ad896f3",
+          "type": "unicode",
+          "integer_value": null,
+          "string_value": "buy_now",
+          "boolean_value": null,
+          "default_percentage_allocation": 0.0,
+          "key": "buy_now"
+        }
+      ]
+    },
+    "name": "Checkout button copy",
+    "hypothesis": "Changing the checkout button copy from \"Buy now\" to \"Buy now\" variants will affect completed purchases",
+    "status": "running",
+    "metrics": [
+      {
+        "id": 1,
+        "metric": 1,
+        "metric_name": "Completed purchases",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "expected_direction": "increase",
+        "created_at": "2026-11-23T23:41:25.939894Z"
+      }
+    ],
+    "experiment_rollout": {
+      "enabled": true,
+      "rollout_percentage": 100.0,
+      "feature_state_value": {
+        "type": "string",
+        "value": "control"
+      },
+      "multivariate_feature_state_values": [
+        {
+          "multivariate_feature_option": 1,
+          "percentage_allocation": 50.0
+        }
+      ],
+      "audience": {
+        "match": "any",
+        "segments": []
+      }
+    },
+    "created_at": "2026-11-23T23:41:25.938558Z",
+    "updated_at": "2026-11-23T23:41:54.443043Z",
+    "started_at": "2026-11-23T23:41:54.441294Z",
+    "ended_at": null,
+    "rollout_decision": null,
+    "rollout_variant": null
+  },
+  "metrics": {
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [
+      {
+        "id": 1,
+        "name": "Completed purchases",
+        "description": "",
+        "aggregation": "occurrence",
+        "direction": "up",
+        "definition": {
+          "event": "purchase",
+          "version": 1
+        },
+        "experiments": [
+          {
+            "id": 1,
+            "name": "Checkout button copy",
+            "status": "running"
+          }
+        ],
+        "created_at": "2026-11-23T23:41:24.330090Z",
+        "updated_at": "2026-11-23T23:41:24.330103Z"
+      }
+    ]
+  },
+  "results": {
+    "results": {
+      "as_of": "2026-11-23T23:42:20.717346Z",
+      "last_error_at": null,
+      "refresh_requested_at": "2026-11-23T23:42:20.409983Z",
+      "payload": {
+        "metrics": [
+          {
+            "variants": {
+              "buy_now": {
+                "n": 141,
+                "sum": 63.0,
+                "sum_squares": 63.0
+              },
+              "control": {
+                "n": 159,
+                "sum": 44.0,
+                "sum_squares": 44.0
+              }
+            },
+            "inference": {
+              "buy_now": {
+                "lift": 0.6146034816247582,
+                "ci_low": 0.11039844887898131,
+                "ci_high": 1.118808514370535,
+                "chance_to_win": 0.9915553504137968
+              }
+            },
+            "metric_id": 1,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-23T23:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 63,
+                    "control": 44
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-23T23:00:00+00:00",
+              "new_identities": {
+                "buy_now": 141,
+                "control": 159
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "is_final": false
+    }
+  },
+  "exposures": {
+    "exposures": null
+  }
+}
