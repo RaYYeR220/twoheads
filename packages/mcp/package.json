@@ -1,0 +1,19 @@
+{
+  "name": "@twoheads/mcp",
+  "version": "0.1.0",
+  "description": "MCP server: check Flagsmith experiments, and run their lifecycle only after a human approves.",
+  "type": "module",
+  "bin": {
+    "twoheads-mcp": "./dist/server.js"
+  },
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@twoheads/core": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

@@ -5,12 +5,12 @@ import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
 import { rescoreRun } from "./oracle/run.ts";
 import { orchestrate } from "./orchestrator.ts";
-import type { Referee } from "./referee.ts";
-import { Store } from "./store.ts";
 import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
 import { ensureArenaAdmin, provisionRun } from "./provision.ts";
+import type { Referee } from "./referee.ts";
 import { runOne } from "./run.ts";
+import { Store } from "./store.ts";
 import { loadTasks } from "./tasks/index.ts";
 import { verifyTasks } from "./verifyTasks.ts";
 
@@ -49,10 +49,22 @@ if (command === "prepare-tasks") {
         referee: localReferee,
         tasks: loadTasks(),
         execute: (i) =>
-          runOne({ runId: `pilot-${i.runId}`, replication: i.replication, task: i.task, arm: i.promptArm, adminToken: state.adminToken, browser: oracle.browser }),
+          runOne({
+            runId: `pilot-${i.runId}`,
+            replication: i.replication,
+            task: i.task,
+            arm: i.promptArm,
+            adminToken: state.adminToken,
+            browser: oracle.browser,
+          }),
         log: (l) => console.log(l),
       },
-      { replication: replication as Replication, count: Number(count), concurrency: Number(concurrency), mode: "main" },
+      {
+        replication: replication as Replication,
+        count: Number(count),
+        concurrency: Number(concurrency),
+        mode: "main",
+      },
     );
   } finally {
     await oracle.close();
