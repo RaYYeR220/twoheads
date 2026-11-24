@@ -4,6 +4,9 @@ import { paths } from "./config.ts";
 import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
 import { rescoreRun } from "./oracle/run.ts";
+import { orchestrate } from "./orchestrator.ts";
+import type { Referee } from "./referee.ts";
+import { Store } from "./store.ts";
 import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
 import { ensureArenaAdmin, provisionRun } from "./provision.ts";
@@ -25,6 +28,36 @@ if (command === "prepare-tasks") {
   console.log(JSON.stringify({ ...sandbox, masterKey: "(hidden)", serverKey: "(hidden)" }, null, 2));
 } else if (command === "verify-tasks") {
   await verifyTasks(args);
+} else if (command === "pilot") {
+  // Calibration runs: same pipeline, but a local alternating "referee" instead of Flagsmith Cloud.
+  // Pilot data never enters the study.
+  const [count = "4", concurrency = "2", replication = "open-model"] = args;
+  const state = await ensureArenaAdmin();
+  const oracle = await launchOracleBrowser();
+  let n = 0;
+  const localReferee: Referee = {
+    async assign() {
+      return n++ % 2 === 0 ? "official" : "verify";
+    },
+    async report() {},
+  };
+  const store = new Store(join(paths.runs, "..", "pilot.sqlite"));
+  try {
+    await orchestrate(
+      {
+        store,
+        referee: localReferee,
+        tasks: loadTasks(),
+        execute: (i) =>
+          runOne({ runId: `pilot-${i.runId}`, replication: i.replication, task: i.task, arm: i.promptArm, adminToken: state.adminToken, browser: oracle.browser }),
+        log: (l) => console.log(l),
+      },
+      { replication: replication as Replication, count: Number(count), concurrency: Number(concurrency), mode: "main" },
+    );
+  } finally {
+    await oracle.close();
+    await closeEvents();
+  }
 } else if (command === "rescore") {
   for (const id of args) {
     const v = await rescoreRun(join(paths.runs, id));
