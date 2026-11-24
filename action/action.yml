@@ -1,0 +1,54 @@
+name: Twoheads check
+description: Fail the build when a Flagsmith experiment can't pick a winner (not running, unkeyed variants, wrong event name, no exposures in an arm, broken split, a winner from simulated traffic).
+author: Twoheads
+branding:
+  icon: check-circle
+  color: orange
+inputs:
+  env-key:
+    description: Flagsmith environment key the experiment lives in
+    required: true
+  api-key:
+    description: Flagsmith organisation API key (pass a secret)
+    required: true
+  flag:
+    description: Flag the experiment runs on (or give experiment-id)
+    required: false
+    default: ""
+  experiment-id:
+    description: Experiment id (or give flag)
+    required: false
+    default: ""
+  api-url:
+    description: Flagsmith API URL
+    required: false
+    default: https://api.flagsmith.com
+  synthetic:
+    description: "true if all traffic so far is simulated (a decided result then fails the check)"
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: "24"
+    - shell: bash
+      env:
+        FLAGSMITH_API_KEY: ${{ inputs.api-key }}
+        FLAGSMITH_API_URL: ${{ inputs.api-url }}
+        TH_ENV: ${{ inputs.env-key }}
+        TH_FLAG: ${{ inputs.flag }}
+        TH_EXPERIMENT: ${{ inputs.experiment-id }}
+        TH_SYNTHETIC: ${{ inputs.synthetic }}
+      run: |
+        args=(check --env "$TH_ENV" --repo "$GITHUB_WORKSPACE")
+        [ -n "$TH_FLAG" ] && args+=(--flag "$TH_FLAG")
+        [ -n "$TH_EXPERIMENT" ] && args+=(--experiment "$TH_EXPERIMENT")
+        [ "$TH_SYNTHETIC" = "true" ] && args+=(--synthetic)
+        set +e
+        node "$GITHUB_ACTION_PATH/dist/twoheads.mjs" "${args[@]}" | tee twoheads.txt
+        code=${PIPESTATUS[0]}
+        { echo '### Twoheads check'; echo '```'; cat twoheads.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        rm -f twoheads.txt
+        exit "$code"
