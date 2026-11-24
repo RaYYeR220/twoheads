@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { type Browser, chromium } from "playwright";
 import { ARENA_NETWORK } from "../config.ts";
 import { startContainer, stopAndRemove } from "../docker.ts";
@@ -13,15 +14,17 @@ export interface OracleBrowser {
  * internet, but nothing bound on the host.
  */
 export async function launchOracleBrowser(): Promise<OracleBrowser> {
+  // Agents share this network, so the server only answers on a secret path the host alone knows.
+  const path = `/${randomBytes(24).toString("hex")}`;
   const { container, hostPort } = await startContainer({
     image: "twoheads/oracle-browser:latest",
     name: `th-oracle-browser-${Date.now().toString(36)}`,
-    cmd: ["playwright", "run-server", "--port", "3000", "--host", "0.0.0.0"],
+    cmd: ["playwright", "run-server", "--port", "3000", "--host", "0.0.0.0", "--path", path],
     network: ARENA_NETWORK,
     publish: 3000,
     workingDir: "/",
   });
-  const endpoint = `ws://127.0.0.1:${hostPort}/`;
+  const endpoint = `ws://127.0.0.1:${hostPort}${path}`;
   const deadline = Date.now() + 60_000;
   let lastError: unknown;
   while (Date.now() < deadline) {
