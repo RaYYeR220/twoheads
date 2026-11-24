@@ -9,9 +9,11 @@ import {
   srmPValue,
 } from "../stats/index.ts";
 import { filesRenderingText, scanCode } from "./codeScan.ts";
+import { checkSdkApi } from "./live.ts";
 import type { CheckId, CheckOptions, CheckResult, CheckStatus } from "./types.ts";
 
 export { filesRenderingText, scanCode, sourceFiles } from "./codeScan.ts";
+export { checkAppServes, checkSdkApi } from "./live.ts";
 export type * from "./types.ts";
 
 const pct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
@@ -285,6 +287,14 @@ export function runChecks(snap: ExperimentSnapshot, opts: CheckOptions = {}): Ch
     variantKeys(snap),
     metricAttached(snap),
     ...codeChecks(snap, opts.repoDir),
+    opts.repoDir
+      ? checkSdkApi(opts.repoDir)
+      : {
+          id: "sdk-api",
+          status: "skip",
+          title: "Each SDK is used with its own API",
+          detail: "No repository given (--repo).",
+        },
     identicalValues(snap, opts.repoDir),
     exposuresAllArms(snap),
     srm(snap),

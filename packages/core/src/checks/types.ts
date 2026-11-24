@@ -11,7 +11,9 @@ export type CheckId =
   | "exposures-all-arms"
   | "srm"
   | "synthetic-winner"
-  | "readiness";
+  | "readiness"
+  | "sdk-api"
+  | "app-serves";
 
 export interface CheckResult {
   id: CheckId;

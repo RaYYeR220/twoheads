@@ -138,7 +138,7 @@ describe("runChecks", () => {
   it("returns every check exactly once", () => {
     const ids = runChecks(snap()).map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(11);
+    expect(ids).toHaveLength(12);
   });
 });
 

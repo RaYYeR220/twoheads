@@ -1,5 +1,12 @@
 import { parseArgs } from "node:util";
-import { FlagsmithAdmin, FlagsmithApiError, loadSnapshot, runChecks, summarize } from "@twoheads/core";
+import {
+  checkAppServes,
+  FlagsmithAdmin,
+  FlagsmithApiError,
+  loadSnapshot,
+  runChecks,
+  summarize,
+} from "@twoheads/core";
 import { type Env, resolveApiKey, resolveApiUrl, scopedKeyName } from "../env.ts";
 import { clean, renderHuman } from "../render.ts";
 
@@ -9,7 +16,7 @@ export interface CommandOutput {
   stderr: string;
 }
 
-export const CHECK_USAGE = `Usage: twoheads check --env <environment key> [--experiment <id> | --flag <name>] [--repo <dir>] [--synthetic | --real] [--json] [--api-url <url>]
+export const CHECK_USAGE = `Usage: twoheads check --env <environment key> [--experiment <id> | --flag <name>] [--repo <dir>] [--url <running app>] [--synthetic | --real] [--json] [--api-url <url>]
 
 Reads one Flagsmith experiment and tells you whether it can actually pick a winner.
 Auth: FLAGSMITH_API_KEY, or the host-scoped FLAGSMITH_API_KEY_<host>_<port> the Flagsmith CLI uses.
@@ -57,6 +64,7 @@ export async function runCheckCommand(argv: string[], env: Env): Promise<Command
         real: { type: "boolean" },
         json: { type: "boolean" },
         "api-url": { type: "string" },
+        url: { type: "string" },
       },
     }));
   } catch (e) {
@@ -84,6 +92,7 @@ export async function runCheckCommand(argv: string[], env: Env): Promise<Command
       ...(values.repo ? { repoDir: values.repo as string } : {}),
       ...(synthetic === undefined ? {} : { synthetic }),
     });
+    if (values.url) checks.push(await checkAppServes(values.url as string));
     const summary = summarize(checks);
     const stdout = values.json
       ? `${JSON.stringify(

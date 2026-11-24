@@ -7136,6 +7136,82 @@ function filesRenderingText(dir, text) {
   return hits;
 }
 
+// ../core/src/checks/live.ts
+var ASSET = /<(?:script[^>]*\ssrc|link[^>]*\shref)=["']([^"']+)["']/gi;
+async function checkAppServes(url, fetchImpl = fetch) {
+  const t = "The app serves its page";
+  const fail = (detail, fix) => ({
+    id: "app-serves",
+    status: "fail",
+    title: t,
+    detail,
+    fix
+  });
+  let res;
+  try {
+    res = await fetchImpl(url, { signal: AbortSignal.timeout(15e3), redirect: "follow" });
+  } catch (e) {
+    return fail(
+      `Nothing answers at ${url} (${e.message}).`,
+      "Start the app with its usual start command and check again."
+    );
+  }
+  if (res.status >= 500)
+    return fail(`${url} answers ${res.status}.`, "Read the server log; the page itself fails.");
+  const html = await res.text();
+  const origin = new URL(res.url || url).origin;
+  const assets = /* @__PURE__ */ new Set();
+  for (const m of html.matchAll(ASSET)) {
+    try {
+      const a = new URL(m[1], res.url || url);
+      if (a.origin === origin) assets.add(a.href);
+    } catch {
+    }
+  }
+  const broken = [];
+  for (const a of [...assets].slice(0, 30)) {
+    try {
+      const r = await fetchImpl(a, { signal: AbortSignal.timeout(15e3) });
+      if (r.status >= 400) broken.push(`${new URL(a).pathname} \u2192 ${r.status}`);
+    } catch (e) {
+      broken.push(`${new URL(a).pathname} \u2192 ${e.message}`);
+    }
+  }
+  if (broken.length)
+    return fail(
+      `The page loads, but ${broken.length} of its files don't: ${broken.slice(0, 3).join("; ")}. Visitors get a broken page.`,
+      "Fix the failing files (often a bundling or import error in the code you added) and reload the page in a browser."
+    );
+  return {
+    id: "app-serves",
+    status: "pass",
+    title: t,
+    detail: `${url} and its ${assets.size} script/style files load.`
+  };
+}
+var NODE_SDK = /from\s+["']@flagsmith\/nodejs["']|require\(\s*["']@flagsmith\/nodejs["']\s*\)/;
+var BROWSER_ONLY_CALL = /\b(\w+)\.(init|identify)\s*\(/g;
+function checkSdkApi(repoDir) {
+  const t = "Each SDK is used with its own API";
+  const misuses = [];
+  for (const f of sourceFiles(repoDir)) {
+    if (!NODE_SDK.test(f.text)) continue;
+    for (const m of f.text.matchAll(BROWSER_ONLY_CALL)) {
+      if (/flagsmith/i.test(m[1]))
+        misuses.push(`${m[1]}.${m[2]}() in ${f.path.slice(repoDir.length + 1)}`);
+    }
+  }
+  if (misuses.length)
+    return {
+      id: "sdk-api",
+      status: "fail",
+      title: t,
+      detail: `Server code uses @flagsmith/nodejs but calls browser-SDK methods: ${misuses.slice(0, 3).join(", ")}. They throw at runtime.`,
+      fix: "On the server: new Flagsmith({ environmentKey, enableEvents: true }), then getExperimentFlag(flag, identifier) and trackEvent(event, { identifier })."
+    };
+  return { id: "sdk-api", status: "pass", title: t, detail: "No browser-only calls on the server SDK." };
+}
+
 // ../core/src/checks/index.ts
 var pct = (x, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 var signedPct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
@@ -7379,6 +7455,12 @@ function runChecks(snap, opts = {}) {
     variantKeys(snap),
     metricAttached(snap),
     ...codeChecks(snap, opts.repoDir),
+    opts.repoDir ? checkSdkApi(opts.repoDir) : {
+      id: "sdk-api",
+      status: "skip",
+      title: "Each SDK is used with its own API",
+      detail: "No repository given (--repo)."
+    },
     identicalValues(snap, opts.repoDir),
     exposuresAllArms(snap),
     srm(snap),
@@ -7717,7 +7799,7 @@ function resolveApiUrl(flag, env) {
 var isFlagsmithCloud = (apiUrl) => new URL(apiUrl).hostname.endsWith("flagsmith.com");
 
 // src/commands/check.ts
-var CHECK_USAGE = `Usage: twoheads check --env <environment key> [--experiment <id> | --flag <name>] [--repo <dir>] [--synthetic | --real] [--json] [--api-url <url>]
+var CHECK_USAGE = `Usage: twoheads check --env <environment key> [--experiment <id> | --flag <name>] [--repo <dir>] [--url <running app>] [--synthetic | --real] [--json] [--api-url <url>]
 
 Reads one Flagsmith experiment and tells you whether it can actually pick a winner.
 Auth: FLAGSMITH_API_KEY, or the host-scoped FLAGSMITH_API_KEY_<host>_<port> the Flagsmith CLI uses.
@@ -7755,7 +7837,8 @@ async function runCheckCommand(argv, env) {
         synthetic: { type: "boolean" },
         real: { type: "boolean" },
         json: { type: "boolean" },
-        "api-url": { type: "string" }
+        "api-url": { type: "string" },
+        url: { type: "string" }
       }
     }));
   } catch (e) {
@@ -7782,6 +7865,7 @@ async function runCheckCommand(argv, env) {
       ...values.repo ? { repoDir: values.repo } : {},
       ...synthetic === void 0 ? {} : { synthetic }
     });
+    if (values.url) checks.push(await checkAppServes(values.url));
     const summary = summarize(checks);
     const stdout = values.json ? `${JSON.stringify(
       {

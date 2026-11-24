@@ -47,7 +47,7 @@ describe("twoheads check", () => {
     expect(parsed.ok).toBe(false);
     expect(parsed.failed).toContain("synthetic-winner");
     expect(parsed.experiment).toMatchObject({ id: 2, flag: "checkout_button_copy" });
-    expect(parsed.checks).toHaveLength(11);
+    expect(parsed.checks).toHaveLength(12);
   });
 
   it("renders one line per check with a mark and the fix", async () => {
