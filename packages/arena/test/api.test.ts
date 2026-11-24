@@ -1,6 +1,6 @@
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { type DemoQueue, redact, runSummary, startApi, summary } from "../src/api.ts";
+import { clientAddress, type DemoQueue, redact, runSummary, startApi, summary } from "../src/api.ts";
 import type { OracleVerdict } from "../src/oracle/types.ts";
 import type { RunRecord } from "../src/run.ts";
 import { Store } from "../src/store.ts";
@@ -128,5 +128,16 @@ describe("api", () => {
       body: JSON.stringify({ arm: "official" }),
     });
     expect(busy.status).toBe(429);
+  });
+});
+
+describe("clientAddress", () => {
+  const req = (peer: string, xff?: string) =>
+    ({ socket: { remoteAddress: peer }, headers: xff ? { "x-forwarded-for": xff } : {} }) as never;
+  it("trusts only the entry our own proxy appended", () => {
+    expect(clientAddress(req("127.0.0.1", "6.6.6.6, 203.0.113.7"))).toBe("203.0.113.7");
+  });
+  it("ignores X-Forwarded-For from anyone else", () => {
+    expect(clientAddress(req("198.51.100.9", "1.2.3.4"))).toBe("198.51.100.9");
   });
 });
