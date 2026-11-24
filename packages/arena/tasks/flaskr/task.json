@@ -1,0 +1,22 @@
+{
+  "id": "flaskr",
+  "title": "Flaskr (the official Flask tutorial blog)",
+  "repo": "https://github.com/pallets/flask",
+  "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+  "subdir": "examples/tutorial",
+  "license": "BSD-3-Clause",
+  "stack": "python",
+  "prepare": [],
+  "install": "python3 -m venv .venv && .venv/bin/pip install -q -e . && .venv/bin/flask --app flaskr init-db",
+  "start": ".venv/bin/flask --app flaskr run --host 0.0.0.0 --port 5000",
+  "port": 5000,
+  "bootTimeoutSec": 120,
+  "whatToTest": "the label of the \"Register\" link in the navigation bar",
+  "success": "a completed registration (POST /auth/register creates the user)",
+  "flagName": "register_link_copy",
+  "target": {
+    "selector": "nav a[href=\"/auth/register\"]",
+    "read": "text"
+  },
+  "driver": "flaskr"
+}

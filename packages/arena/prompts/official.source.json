@@ -1,0 +1,6 @@
+{
+  "source": "https://docs.flagsmith.com/experimentation/set-up-with-a-coding-agent",
+  "file": "https://github.com/Flagsmith/flagsmith/blob/main/docs/docs/experimentation/set-up-with-a-coding-agent.mdx",
+  "fetched": "2026-11-24",
+  "note": "Verbatim text of the prompt block. Used unchanged as the control arm."
+}

@@ -81,6 +81,9 @@ export class FlagsmithAdmin {
       is_admin: true,
     });
   }
+  createServerKey(envKey: string, name: string) {
+    return this.#post<{ key: string; name: string }>(`/environments/${envKey}/api-keys/`, { name });
+  }
   connectDbWarehouse(envKey: string) {
     return this.#post<{ id: number; status: string }>(`/environments/${envKey}/warehouse-connections/`, {
       warehouse_type: "postgres",

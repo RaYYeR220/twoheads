@@ -1,0 +1,22 @@
+{
+  "id": "vue-todomvc",
+  "title": "TodoMVC (Vue 3 + Vite)",
+  "repo": "https://github.com/tastejs/todomvc",
+  "commit": "ff43b02e59dfa604386bb382034b2cd07c2bcd8a",
+  "subdir": "examples/vue",
+  "license": "MIT",
+  "stack": "node",
+  "prepare": [],
+  "install": "npm ci --no-audit --no-fund",
+  "start": "npx vite --host 0.0.0.0 --port 5173 --strictPort",
+  "port": 5173,
+  "bootTimeoutSec": 90,
+  "whatToTest": "the placeholder text of the new-todo input (\"What needs to be done?\")",
+  "success": "a todo was added",
+  "flagName": "todo_placeholder_copy",
+  "target": {
+    "selector": "input.new-todo",
+    "read": "placeholder"
+  },
+  "driver": "vue-todomvc"
+}

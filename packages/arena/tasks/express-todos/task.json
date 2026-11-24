@@ -1,0 +1,22 @@
+{
+  "id": "express-todos",
+  "title": "todos (Express + Passport + SQLite)",
+  "repo": "https://github.com/passport/todos-express-password",
+  "commit": "0505c28e2295ec2c642dc9e8e0f6107e7ba0f8aa",
+  "subdir": null,
+  "license": "Unlicense",
+  "stack": "node",
+  "prepare": ["npm install --package-lock-only --no-audit --no-fund"],
+  "install": "npm install --no-audit --no-fund",
+  "start": "PORT=3000 npm start",
+  "port": 3000,
+  "bootTimeoutSec": 90,
+  "whatToTest": "the label of the \"Sign in\" button on the home page",
+  "success": "a completed sign-up (the account is created by POST /signup)",
+  "flagName": "home_cta_copy",
+  "target": {
+    "selector": "section.todohome a.button",
+    "read": "text"
+  },
+  "driver": "express-todos"
+}

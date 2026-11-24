@@ -1,0 +1,25 @@
+{
+  "id": "next-turso",
+  "title": "Next.js with libSQL (App Router + Server Actions)",
+  "repo": "https://github.com/vercel/next.js",
+  "commit": "a8c816a681bb008c0ce10a6c12d1bb9d73ac2603",
+  "subdir": "examples/with-turso",
+  "license": "MIT",
+  "stack": "node",
+  "prepare": [
+    "printf 'legacy-peer-deps=true\n' > .npmrc",
+    "npm install --package-lock-only --no-audit --no-fund"
+  ],
+  "install": "npm install --no-audit --no-fund",
+  "start": "npm run build && npm start -- -p 3000",
+  "port": 3000,
+  "bootTimeoutSec": 480,
+  "whatToTest": "the placeholder text of the new-todo input (\"Insert new todo\")",
+  "success": "a todo was added (the addTodo server action succeeds)",
+  "flagName": "todo_placeholder_copy",
+  "target": {
+    "selector": "input#description",
+    "read": "placeholder"
+  },
+  "driver": "next-turso"
+}

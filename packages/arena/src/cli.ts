@@ -1,0 +1,63 @@
+import { chromium } from "playwright";
+import type { Replication } from "./agents.ts";
+import { closeEvents } from "./oracle/events.ts";
+import { prepareTask } from "./prepare.ts";
+import type { Arm } from "./prompt.ts";
+import { ensureArenaAdmin, provisionRun } from "./provision.ts";
+import { runOne } from "./run.ts";
+import { loadTasks } from "./tasks/index.ts";
+import { verifyTasks } from "./verifyTasks.ts";
+
+const [command, ...args] = process.argv.slice(2);
+
+if (command === "prepare-tasks") {
+  for (const card of loadTasks()) {
+    if (args.length && !args.includes(card.id)) continue;
+    const dir = await prepareTask(card);
+    console.log(`${card.id}: ${dir}`);
+  }
+} else if (command === "provision") {
+  const state = await ensureArenaAdmin();
+  const sandbox = await provisionRun(args[0] ?? `probe-${Date.now().toString(36)}`, state.adminToken);
+  console.log(JSON.stringify({ ...sandbox, masterKey: "(hidden)", serverKey: "(hidden)" }, null, 2));
+} else if (command === "verify-tasks") {
+  await verifyTasks(args);
+} else if (command === "run-one") {
+  const [taskId, arm = "official", replication = "open-model"] = args;
+  const task = loadTasks().find((t) => t.id === taskId);
+  if (!task) throw new Error(`unknown task ${taskId}`);
+  const state = await ensureArenaAdmin();
+  const browser = await chromium.launch();
+  try {
+    const rec = await runOne({
+      runId: `${task.id}-${Date.now().toString(36)}`,
+      replication: replication as Replication,
+      task,
+      arm: arm as Arm,
+      adminToken: state.adminToken,
+      browser,
+    });
+    console.log(
+      JSON.stringify(
+        {
+          runId: rec.runId,
+          agent: rec.agent,
+          class: rec.verdict.class,
+          trustworthy: rec.verdict.trustworthy,
+          visitsOk: rec.verdict.details.visitsOk,
+          problems: rec.verdict.details.problems,
+          armsSeen: rec.verdict.details.armsSeen,
+          agentArms: rec.verdict.details.agentArms,
+          chance: rec.verdict.details.agentChanceToWin,
+        },
+        null,
+        2,
+      ),
+    );
+  } finally {
+    await browser.close();
+    await closeEvents();
+  }
+} else {
+  console.log("usage: arena prepare-tasks [ids…] | provision [runId]");
+}

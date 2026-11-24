@@ -1,0 +1,22 @@
+{
+  "id": "react-landing",
+  "title": "shadcn landing page (React + Vite)",
+  "repo": "https://github.com/leoMirandaa/shadcn-landing-page",
+  "commit": "ae3716dbce5c8a26815222bb743994b5717938f1",
+  "subdir": null,
+  "license": "MIT",
+  "stack": "node",
+  "prepare": ["npm install --package-lock-only --no-audit --no-fund"],
+  "install": "npm install --no-audit --no-fund",
+  "start": "npx vite --host 0.0.0.0 --port 5173 --strictPort",
+  "port": 5173,
+  "bootTimeoutSec": 90,
+  "whatToTest": "the label of the \"Subscribe\" button in the newsletter section",
+  "success": "a newsletter subscription (the newsletter form is submitted)",
+  "flagName": "newsletter_cta_copy",
+  "target": {
+    "selector": "#newsletter form button",
+    "read": "text"
+  },
+  "driver": "react-landing"
+}
