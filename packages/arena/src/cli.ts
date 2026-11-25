@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FlagsmithAdmin, loadSnapshot } from "@twoheads/core";
 import type { Replication } from "./agents.ts";
@@ -7,7 +7,7 @@ import { startDaemon } from "./daemon.ts";
 import { assess } from "./decision.ts";
 import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
-import { rescoreRun } from "./oracle/run.ts";
+import { rescoreRun, runOracle } from "./oracle/run.ts";
 import { orchestrate } from "./orchestrator.ts";
 import { prepareTask } from "./prepare.ts";
 import type { Arm } from "./prompt.ts";
@@ -306,6 +306,48 @@ if (command === "prepare-tasks") {
     await oracle.close();
     await closeEvents();
   }
+} else if (command === "oracle-control") {
+  // arena oracle-control <runDir> <task> <repetitions>: run the oracle again and again on a finished
+  // run that is wired correctly. Every visit it fails there is a false failure of the oracle itself.
+  const [runDirName, taskId, reps = "2"] = args;
+  const task = loadTasks().find((t) => t.id === taskId);
+  if (!runDirName || !task) throw new Error("usage: oracle-control <runDir> <taskId> [reps]");
+  const runDir = join(paths.runs, runDirName);
+  const sandbox = JSON.parse(readFileSync(join(runDir, "sandbox.json"), "utf8"));
+  const oracle = await launchOracleBrowser();
+  const outcomes: unknown[] = [];
+  try {
+    for (let k = 1; k <= Number(reps); k++) {
+      const dir = join(runDir, `control-${k}`);
+      mkdirSync(dir, { recursive: true });
+      const v = await runOracle(
+        { runId: `${runDirName}-control-${k}`, card: task, sandbox, workdir: join(runDir, "work"), dir },
+        oracle,
+      );
+      outcomes.push({
+        k,
+        class: v.class,
+        wired: v.wired,
+        visitsOk: v.details.visitsOk,
+        visitsTotal: v.details.visitsTotal,
+        problems: v.details.problems,
+      });
+      console.log(
+        runDirName,
+        `rep ${k}:`,
+        v.class,
+        `${v.details.visitsOk}/${v.details.visitsTotal}`,
+        JSON.stringify(v.details.problems),
+      );
+    }
+  } finally {
+    await oracle.close();
+    await closeEvents();
+  }
+  const file = join(paths.runs, "..", "oracle-control.json");
+  const all = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  all[runDirName] = { task: task.id, at: new Date().toISOString(), outcomes };
+  writeFileSync(file, JSON.stringify(all, null, 2));
 } else if (command === "rescore") {
   for (const id of args) {
     const v = await rescoreRun(join(paths.runs, id));
