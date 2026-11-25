@@ -22,6 +22,10 @@ x-flagsmith-env: &flagsmith-env
   WAREHOUSE_CREDENTIALS_SECRET: ${ARENA_WAREHOUSE_SECRET:?set ARENA_WAREHOUSE_SECRET}
   TASK_RUN_METHOD: TASK_PROCESSOR
   EXPERIMENTATION_ENABLED: "true"
+  # Defaults are 3 x 2; agents, oracle visitors and SDK events hit this instance at once, and SDKs give up
+  # on a request after a few seconds, so give it room (the oracle must not lose events to queueing).
+  GUNICORN_WORKERS: "8"
+  GUNICORN_THREADS: "4"
 
 volumes:
   pgdata:
