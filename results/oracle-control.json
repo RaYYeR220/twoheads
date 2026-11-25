@@ -1,0 +1,46 @@
+{
+  "pilot-cc-cc-0002": {
+    "task": "flaskr",
+    "at": "2026-11-25T14:54:42.117Z",
+    "outcomes": [
+      {
+        "k": 1,
+        "class": "ok",
+        "wired": true,
+        "visitsOk": 40,
+        "visitsTotal": 40,
+        "problems": {}
+      },
+      {
+        "k": 2,
+        "class": "ok",
+        "wired": true,
+        "visitsOk": 40,
+        "visitsTotal": 40,
+        "problems": {}
+      }
+    ]
+  },
+  "pilot-cc-cc-0001": {
+    "task": "express-todos",
+    "at": "2026-11-25T16:41:00.071Z",
+    "outcomes": [
+      {
+        "k": 1,
+        "class": "synthetic_winner",
+        "wired": true,
+        "visitsOk": 40,
+        "visitsTotal": 40,
+        "problems": {}
+      },
+      {
+        "k": 2,
+        "class": "synthetic_winner",
+        "wired": true,
+        "visitsOk": 40,
+        "visitsTotal": 40,
+        "problems": {}
+      }
+    ]
+  }
+}

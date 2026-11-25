@@ -1,0 +1,11 @@
+{
+  "identities": 400,
+  "official": 219,
+  "verify": 181,
+  "srmP": 0.05743311963200348,
+  "stable": true,
+  "passed": true,
+  "experimentId": 467,
+  "at": "2026-11-25T13:21:21.805Z",
+  "environment": "aa-check"
+}

@@ -38,6 +38,11 @@ all of these hold:
    arena has no real users), Flagsmith's engine would not declare a winner: every arm has ≥50
    identities and ≥5 conversions, and no variant reaches ≥95% or ≤5% chance to win.
 
+**Checking the oracle itself (negative control).** Before the first study run, the oracle was run
+again, twice each, on two pilot runs whose wiring was already known: 160 visits, 0 false failures,
+and the same verdict on every repetition (`results/oracle-control.json`). The same check runs again
+after the study on a sample of runs scored trustworthy.
+
 ## Metrics (per replication environment)
 
 | Metric                                 | Event                  | Aggregation | Role                          |
@@ -78,19 +83,24 @@ all of these hold:
 
 ## Fixed before the first run
 
-- Claude Code model: Sonnet (`--model sonnet`), Claude Code 2.1.331.
+- Claude Code 2.1.331 with `--model sonnet`, which resolved to `claude-sonnet-5-5` in the calibration runs.
 - opencode 1.19.6; Flagsmith arena image 2.295.2; Flagsmith CLI 2.0.0.
 
 ## Pilot (excluded from the study)
 
-Before this file was tagged, 14 runs were used to make the harness work and to choose the open model.
-None of them is counted. What they changed:
+Before this file was tagged, 16 runs were used to make the harness work, to choose the agent and to
+measure what a run costs. None of them is counted. What they changed:
 
 - **Open models (a planned second replication, dropped for cost):** `z-ai-glm-5-3-flash` usually stopped mid-task (0 of 6 trustworthy, most never started the
   experiment); `qwen3-coder-480b` finished but broke the app in every run (0 of 4); `kimi-k2-7-code`
   produced 2 trustworthy runs out of 4 at about $0.38 a run. A full replication on it would have
   cost about $55, so the study runs on Claude Code only.
-- **Harness fixes:** visitor windows that overlapped; a health check that recorded an exposure of its
+- **Claude Code calibration:** 2 runs, about 4 minutes and 0.4–0.6 million tokens each (about $0.20–0.26
+  at API prices). One left a winner from its own traffic on the dashboard; the other was scored as lost
+  conversions, which turned out to be the arena's fault (next point).
+- **Harness fixes:** the arena's Postgres had JIT compilation on, which made Flagsmith's environment
+  lookup take about 3 seconds on a cache miss; SDKs give up after 3 seconds, so some events were lost
+  or sent twice (now `jit=off`, see FEEDBACK.md); visitor windows that overlapped; a health check that recorded an exposure of its
   own; the oracle's browser visiting over a non-localhost address (not a secure context, so
   `crypto.randomUUID` was missing for the app); an internal database network that couldn't publish its
   port.
