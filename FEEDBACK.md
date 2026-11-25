@@ -52,12 +52,25 @@ help bring it upstream.
 returns 403 "You do not have permission". It isn't mentioned in the self-hosting docs, and the error
 doesn't say why. We create one organisation per sandbox instead.
 
-## 6. The OpenFeature provider has no `track()`
+## 6. Self-hosted: SDK requests take ~3 s on Postgres with JIT on, and events get lost
+
+With the official docker-compose (`postgres:15.5-alpine`, JIT on by default), about one SDK request
+in five took just over 3 seconds. The time is in the environment-by-key query, the `UNION` of the
+environment and `EnvironmentAPIKey` lookups with ~100 columns. Postgres JIT-compiles it on every
+per-process cache miss: `EXPLAIN ANALYZE` shows 2,840 ms with `jit = on` and 2.4 ms with `jit = off`.
+
+The Python SDK's event sender has a 3-second read timeout. So a conversion sent during a slow lookup
+is retried and stored twice, or dropped ("Failed to send 1 events, attempt 1 of 3: Read timed out").
+On an experiment wired correctly, 3 of 20 conversions disappeared, and the results looked like a
+wiring bug. Fix: `command: ["postgres", "-c", "jit=off"]` in the compose file (we'd suggest it in
+the official one). Making that query a `UNION ALL`, or caching across processes, would also avoid it.
+
+## 7. The OpenFeature provider has no `track()`
 
 `@openfeature/flagsmith-provider` 0.1.2 doesn't implement the OpenFeature tracking API, so teams on
 OpenFeature can't send conversions to Experimentation through it.
 
-## 7. Smaller things
+## 8. Smaller things
 
 - `POST /projects/{id}/features/{id}/mv-options/` needs `feature` in the body even though it's in the
   URL.

@@ -43,6 +43,10 @@ services:
   postgres:
     image: postgres:15.5-alpine
     restart: unless-stopped
+    # JIT off: Flagsmith's environment-by-key query (a UNION over ~100 columns) gets JIT-compiled on
+    # every cache miss and takes ~3 s instead of ~3 ms. SDKs time out at 3 s, so events get lost or
+    # sent twice. See FEEDBACK.md.
+    command: ["postgres", "-c", "jit=off"]
     environment:
       POSTGRES_PASSWORD: ${ARENA_DB_PASSWORD:?set ARENA_DB_PASSWORD}
       POSTGRES_DB: flagsmith
