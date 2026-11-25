@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import type Docker from "dockerode";
 import { type Browser, chromium } from "playwright";
 import { ARENA_NETWORK } from "../config.ts";
-import { startContainer, stopAndRemove } from "../docker.ts";
+import { startContainer, stopAndRemove, within } from "../docker.ts";
 
 export interface OracleBrowser {
   browser: Browser;
@@ -58,7 +58,10 @@ export async function launchOracleBrowser(): Promise<OracleBrowser> {
           return `http://localhost:${port}/`;
         },
         async close() {
-          await browser.close().catch(() => {});
+          await within(
+            browser.close().catch(() => {}),
+            5_000,
+          );
           await stopAndRemove(container, 2);
         },
       };

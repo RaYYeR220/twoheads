@@ -1,4 +1,5 @@
 import { createWriteStream } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import Docker from "dockerode";
 
 export const docker = new Docker();
@@ -82,7 +83,18 @@ export async function runToCompletion(spec: ContainerSpec, timeoutMs: number, lo
 }
 
 /** Graceful stop (SIGTERM, then SIGKILL after `graceSec`) and removal. */
+/** Wait for `p`, but never longer than `ms`: cleanup must not hang a run. */
+export function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, delay(ms, undefined, { ref: false })]);
+}
+
 export async function stopAndRemove(container: Docker.Container, graceSec = 10) {
-  await container.stop({ t: graceSec }).catch(() => {});
-  await container.remove({ force: true }).catch(() => {});
+  await within(
+    container.stop({ t: graceSec }).catch(() => {}),
+    (graceSec + 10) * 1000,
+  );
+  await within(
+    container.remove({ force: true }).catch(() => {}),
+    15_000,
+  );
 }

@@ -402,3 +402,7 @@ if (command === "prepare-tasks") {
 } else {
   console.log("usage: arena prepare-tasks [ids…] | provision [runId]");
 }
+
+// One-shot commands end here. Exit explicitly so a stray socket (a docker exec stream, a Playwright
+// connection) can't keep the process alive and stall the next command in a chain.
+if (command !== "serve") process.exit(process.exitCode ?? 0);
