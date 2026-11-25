@@ -92,7 +92,16 @@ if (command === "prepare-tasks") {
   });
   const file = join(paths.runs, "..", "referee.json");
   const existing = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { baseUrl, experiments: {} };
-  for (const rep of phase === "aa" ? (["open-model"] as const) : REPLICATIONS) {
+  const only = args.slice(2) as Replication[];
+  const targets =
+    phase === "setup"
+      ? []
+      : only.length
+        ? only
+        : phase === "aa"
+          ? (["claude-code"] as Replication[])
+          : REPLICATIONS;
+  for (const rep of targets) {
     const id = await createStudyExperiment({
       baseUrl,
       adminKey,
