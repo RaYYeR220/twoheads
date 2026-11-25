@@ -122,7 +122,10 @@ export const AGENTS: Record<Replication, AgentSpec> = {
     env: () => {
       const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
       if (!token) throw new Error("CLAUDE_CODE_OAUTH_TOKEN is not set");
-      return { CLAUDE_CODE_OAUTH_TOKEN: token, ARENA_MAX_BUDGET_USD: process.env.ARENA_CLAUDE_MAX_BUDGET_USD ?? "4" };
+      return {
+        CLAUDE_CODE_OAUTH_TOKEN: token,
+        ARENA_MAX_BUDGET_USD: process.env.ARENA_CLAUDE_MAX_BUDGET_USD ?? "4",
+      };
     },
     parse: parseClaude,
   },

@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { injectResults, median, renderResultsMarkdown, type StudyResults } from "../src/results.ts";
+
+const results: StudyResults = {
+  generatedAt: "2026-11-28T10:00:00Z",
+  experiment: { environment: "claude-code", experimentId: 1, status: "running", asOf: null },
+  arms: {
+    official: {
+      runs: 50,
+      trustworthy: 12,
+      classes: { ok: 12, synthetic_winner: 20, exposure_missing: 18 },
+      medianMinutes: 9.5,
+      medianTokens: 2_000_000,
+    },
+    verify: {
+      runs: 51,
+      trustworthy: 30,
+      classes: { ok: 30, synthetic_winner: 4, exposure_missing: 17 },
+      medianMinutes: 11,
+      medianTokens: 2_400_000,
+    },
+  },
+  held: 1,
+  assessment: null,
+  aa: { official: 219, verify: 181, srmP: 0.0574, stable: true, passed: true },
+};
+
+describe("results rendering", () => {
+  it("writes the table only from the results file", () => {
+    const md = renderResultsMarkdown(results);
+    expect(md).toContain("| Trustworthy experiments | 12 (24%) | 30 (59%) |");
+    expect(md).toContain("| ↳ winner from simulated traffic | 20 | 4 |");
+    expect(md).toContain("split 219 / 181 (sample-ratio p = 0.057)");
+    expect(md).toContain("1 run(s) are held");
+  });
+
+  it("replaces only the marked section", () => {
+    const readme = "intro\n<!-- results:start -->\nold\n<!-- results:end -->\nrest";
+    expect(injectResults(readme, "new")).toBe(
+      "intro\n<!-- results:start -->\nnew\n<!-- results:end -->\nrest",
+    );
+    expect(() => injectResults("no markers", "x")).toThrow();
+  });
+
+  it("takes medians", () => {
+    expect(median([3, 1, 2])).toBe(2);
+    expect(median([1, 2, 3, 4])).toBe(2.5);
+    expect(median([])).toBeNull();
+  });
+});

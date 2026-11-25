@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { FlagsmithAdmin, loadSnapshot } from "@twoheads/core";
 import type { Replication } from "./agents.ts";
 import { paths } from "./config.ts";
 import { startDaemon } from "./daemon.ts";
+import { assess } from "./decision.ts";
 import { launchOracleBrowser } from "./oracle/browser.ts";
 import { closeEvents } from "./oracle/events.ts";
 import { rescoreRun } from "./oracle/run.ts";
@@ -14,6 +16,13 @@ import type { Referee } from "./referee.ts";
 import { refereeFromEnv } from "./referee.ts";
 import { createStudyExperiment, REPLICATIONS, setupReferee } from "./refereeSetup.ts";
 import { reoracle } from "./reoracle.ts";
+import {
+  type ArmSummary,
+  injectResults,
+  median,
+  renderResultsMarkdown,
+  type StudyResults,
+} from "./results.ts";
 import { runOne } from "./run.ts";
 import { Store } from "./store.ts";
 import { loadTasks } from "./tasks/index.ts";
@@ -177,6 +186,68 @@ if (command === "prepare-tasks") {
     await oracle.close();
     await closeEvents();
   }
+} else if (command === "results") {
+  // arena results [out.json]: the study's numbers from the run store + the referee, nothing typed by hand.
+  const out = args[0] ?? join(paths.runs, "..", "study.json");
+  const store = new Store(paths.db);
+  const runs = store.list({ mode: "main" }).filter((r) => r.replication === "claude-code");
+  const arm = (a: "official" | "verify"): ArmSummary => {
+    const rs = runs.filter((r) => r.arm === a && r.status === "reported" && r.record);
+    const classes: Record<string, number> = {};
+    for (const r of rs)
+      classes[r.record?.verdict.class ?? "?"] = (classes[r.record?.verdict.class ?? "?"] ?? 0) + 1;
+    return {
+      runs: rs.length,
+      trustworthy: rs.filter((r) => r.record?.verdict.trustworthy).length,
+      classes,
+      medianMinutes: median(rs.map((r) => (r.record?.agent?.durationMs ?? 0) / 60_000)),
+      medianTokens: median(rs.map((r) => r.record?.agent?.tokens ?? 0)),
+    };
+  };
+  let experiment: StudyResults["experiment"] = null;
+  let assessment: StudyResults["assessment"] = null;
+  const refFile = join(paths.runs, "..", "referee.json");
+  const key = process.env.FLAGSMITH_REFEREE_ADMIN_KEY;
+  if (key && existsSync(refFile)) {
+    const ref = JSON.parse(readFileSync(refFile, "utf8")) as {
+      baseUrl: string;
+      experiments: Record<string, { envKey: string; experimentId: number }>;
+    };
+    const exp = ref.experiments["claude-code"];
+    if (exp) {
+      const snap = await loadSnapshot(
+        new FlagsmithAdmin({ baseUrl: ref.baseUrl, apiKey: key }),
+        exp.envKey,
+        exp.experimentId,
+      );
+      experiment = {
+        environment: "claude-code",
+        experimentId: exp.experimentId,
+        status: snap.experiment.status,
+        asOf: snap.results?.asOf ?? null,
+      };
+      assessment = assess(snap);
+    }
+  }
+  const aaFile = join(paths.runs, "..", "aa-result.json");
+  const aa = existsSync(aaFile) ? (JSON.parse(readFileSync(aaFile, "utf8")) as StudyResults["aa"]) : null;
+  const results: StudyResults = {
+    generatedAt: new Date().toISOString(),
+    experiment,
+    arms: { official: arm("official"), verify: arm("verify") },
+    held: runs.filter((r) => r.status === "held").length,
+    assessment,
+    aa,
+  };
+  writeFileSync(out, JSON.stringify(results, null, 2));
+  console.log(renderResultsMarkdown(results));
+} else if (command === "render-readme") {
+  // arena render-readme <study.json> [README.md]
+  const [file, readmePath = "README.md"] = args;
+  if (!file) throw new Error("usage: render-readme <study.json> [README.md]");
+  const results = JSON.parse(readFileSync(file, "utf8")) as StudyResults;
+  writeFileSync(readmePath, injectResults(readFileSync(readmePath, "utf8"), renderResultsMarkdown(results)));
+  console.log("README updated from", file);
 } else if (command === "serve") {
   // The arena daemon on the VM: Lab API, judge demo runs, and the study watcher.
   const state = await ensureArenaAdmin();
