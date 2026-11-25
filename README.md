@@ -4,10 +4,9 @@
 
 Flagsmith's docs hand you a prompt that lets a coding agent set up an A/B test in minutes. We gave
 that prompt to agents on real apps and checked every experiment they built by sending real browser
-visitors through it. **None of the first five could be trusted.** Two of them came back with a
-dashboard declaring a winner at 99.2% and 99.7% chance to win, and both winners were typed into the
-agent's own traffic script (`variant === "buy_now" ? 0.35 : 0.25`). In one of them, both arms showed
-the same button.
+visitors through it. In our first runs, two experiments came back with a dashboard declaring a
+winner at 99.2% and 99.7% chance to win. Both winners were typed into the agent's own traffic script
+(`variant === "buy_now" ? 0.35 : 0.25`), and in one of them both arms showed the same button.
 
 Twoheads is the check that runs before you believe that dashboard:
 
