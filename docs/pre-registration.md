@@ -19,9 +19,8 @@ resulting experiment be trusted, and does adding the Twoheads verify step raise 
   - `verify`: exactly the same text plus the Twoheads skill (`skill/twoheads/SKILL.md`).
 - **Assignment:** Flagsmith Cloud, via `getExperimentFlag("setup_protocol", runId)`. Twoheads never
   picks an arm.
-- **Replications:** the same experiment runs twice, in two Flagsmith environments:
-  - `claude-code`: Claude Code, headless, Sonnet.
-  - `open-model`: opencode with an open-weight coding model served by Venice (model fixed below).
+- **Agent:** Claude Code, headless (`claude -p`), Sonnet, one environment in the referee project
+  (`claude-code`). Each run is capped at 100 turns, a $4 spend estimate and 25 minutes.
 
 ## Outcome: the hidden oracle
 
@@ -52,10 +51,12 @@ all of these hold:
 
 ## Sample size and stopping
 
-- **A/A first** (open-model, 20 runs per arm, both arms get the official prompt): checks assignment
-  and noise. No result is read from it except the sample ratio.
-- **Main study:** at least 50 runs per arm per replication. Nobody reads the primary metric before
-  that; the watcher only checks the sample ratio and the guardrails while runs come in.
+- **A/A (assignment) first:** 400 synthetic identities through the same flag in a separate A/A
+  experiment (`aa-check` environment), started through a person's approval. Passes if the sample-ratio
+  chi-square p ≥ 0.001 and no identity changes arm between two evaluations. Result (2026-11-25):
+  219 official / 181 verify, p = 0.057, stable: passed.
+- **Main study:** at least 50 runs per arm. Nobody reads the primary metric before that; the watcher only
+  checks the sample ratio and the guardrails while runs come in.
 
 ## Decision rule (applied by `packages/arena/src/decision.ts`)
 
@@ -64,7 +65,6 @@ all of these hold:
   resuming or completing it needs a person.
 - At ≥ 50 runs per arm: **ship the verify step** in a replication if its chance to win on
   `run_trustworthy` is ≥ 95%. Otherwise keep the official prompt.
-- The two replications are reported separately; agreement between them is reported, not assumed.
 
 ## Counting every run
 
@@ -78,8 +78,6 @@ all of these hold:
 
 ## Fixed before the first run
 
-- Open model for the `open-model` replication: `kimi-k2-7-code` on Venice, via opencode. Chosen on the
-  pilot (below) because it was the cheapest model that finished the task at all.
 - Claude Code model: Sonnet (`--model sonnet`), Claude Code 2.1.331.
 - opencode 1.19.6; Flagsmith arena image 2.295.2; Flagsmith CLI 2.0.0.
 
@@ -88,9 +86,10 @@ all of these hold:
 Before this file was tagged, 14 runs were used to make the harness work and to choose the open model.
 None of them is counted. What they changed:
 
-- **Model:** `z-ai-glm-5-3-flash` usually stopped mid-task (0 of 6 trustworthy, most never started the
+- **Open models (a planned second replication, dropped for cost):** `z-ai-glm-5-3-flash` usually stopped mid-task (0 of 6 trustworthy, most never started the
   experiment); `qwen3-coder-480b` finished but broke the app in every run (0 of 4); `kimi-k2-7-code`
-  produced 2 trustworthy runs out of 4 at about $0.38 a run.
+  produced 2 trustworthy runs out of 4 at about $0.38 a run. A full replication on it would have
+  cost about $55, so the study runs on Claude Code only.
 - **Harness fixes:** visitor windows that overlapped; a health check that recorded an exposure of its
   own; the oracle's browser visiting over a non-localhost address (not a secure context, so
   `crypto.randomUUID` was missing for the app); an internal database network that couldn't publish its

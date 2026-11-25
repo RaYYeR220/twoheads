@@ -118,11 +118,11 @@ export const AGENTS: Record<Replication, AgentSpec> = {
     image: "twoheads/agent-claude:latest",
     model: process.env.ARENA_CLAUDE_MODEL ?? "sonnet",
     command:
-      'claude -p "$(cat /prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose --model "$ARENA_MODEL" --max-turns 200',
+      'claude -p "$(cat /prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose --model "$ARENA_MODEL" --max-turns 100 --max-budget-usd "$ARENA_MAX_BUDGET_USD"',
     env: () => {
       const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
       if (!token) throw new Error("CLAUDE_CODE_OAUTH_TOKEN is not set");
-      return { CLAUDE_CODE_OAUTH_TOKEN: token };
+      return { CLAUDE_CODE_OAUTH_TOKEN: token, ARENA_MAX_BUDGET_USD: process.env.ARENA_CLAUDE_MAX_BUDGET_USD ?? "4" };
     },
     parse: parseClaude,
   },
