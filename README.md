@@ -86,8 +86,9 @@ Every number above is generated from `results/study.json` by `arena results`.
   Two more failed when we restarted the study to fix that. The pre-registration records this as
   amendment 1. All nine stay in the primary numbers as failures; the line above shows the result without
   them.
-- **The oracle was checked against itself:** 0 false failures in 160 visits before the study
-  (`results/oracle-control.json`), and again on a sample of trustworthy runs after it.
+- **The oracle was checked against itself.** It was run again on runs whose wiring was known: 160
+  visits before the study and 240 after it (one trustworthy run per app and arm), with 0 false failures
+  (`results/oracle-control.json`).
 
 
 ## Try it

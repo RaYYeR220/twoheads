@@ -41,7 +41,8 @@ all of these hold:
 **Checking the oracle itself (negative control).** Before the first study run, the oracle was run
 again, twice each, on two pilot runs whose wiring was already known: 160 visits, 0 false failures,
 and the same verdict on every repetition (`results/oracle-control.json`). The same check runs again
-after the study on a sample of runs scored trustworthy.
+after the study on a sample of runs scored trustworthy (done 2026-11-26: one per app and arm, 240
+visits, 0 false failures).
 
 ## Metrics (per replication environment)
 
