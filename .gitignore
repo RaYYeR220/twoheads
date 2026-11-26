@@ -7,7 +7,7 @@ coverage/
 .env.*
 !.env.example
 # local run artefacts
-runs/
+/runs/
 artefacts/
 *.sqlite
 *.sqlite-*
@@ -25,3 +25,4 @@ mockups/
 variants/
 design-ref/
 !action/dist/
+*.tsbuildinfo

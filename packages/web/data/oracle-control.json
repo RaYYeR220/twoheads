@@ -1,0 +1,135 @@
+{
+  "what": "The oracle run again on runs whose wiring is known. Every visit it fails there would be a false failure of the oracle itself.",
+  "beforeStudy": {
+    "note": "Two Claude Code calibration runs, twice each. pilot-cc-cc-0001 is a real failure (its own traffic shows a winner); the visits themselves are recorded correctly, so wired = true.",
+    "runs": {
+      "pilot-cc-cc-0002": {
+        "task": "flaskr",
+        "at": "2026-11-25T14:54:42.117Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          },
+          {
+            "k": 2,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      },
+      "pilot-cc-cc-0001": {
+        "task": "express-todos",
+        "at": "2026-11-25T16:41:00.071Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "synthetic_winner",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          },
+          {
+            "k": 2,
+            "class": "synthetic_winner",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      }
+    },
+    "visits": 160,
+    "falseFailures": 0
+  },
+  "afterStudy": {
+    "note": "One trustworthy run per app and arm (the latest), once each. No browser-only app had a trustworthy run.",
+    "runs": {
+      "cc-0036": {
+        "task": "express-todos",
+        "at": "2026-11-26T05:11:34.831Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      },
+      "cc-0101": {
+        "task": "express-todos",
+        "at": "2026-11-26T05:14:17.482Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      },
+      "cc-0107": {
+        "task": "flaskr",
+        "at": "2026-11-26T05:17:03.483Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      },
+      "cc-0092": {
+        "task": "flaskr",
+        "at": "2026-11-26T05:19:48.160Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      },
+      "cc-0078": {
+        "task": "next-turso",
+        "at": "2026-11-26T05:22:40.650Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      },
+      "cc-0103": {
+        "task": "next-turso",
+        "at": "2026-11-26T05:25:33.101Z",
+        "outcomes": [
+          {
+            "k": 1,
+            "class": "ok",
+            "wired": true,
+            "visitsOk": 40,
+            "visitsTotal": 40
+          }
+        ]
+      }
+    },
+    "visits": 240,
+    "falseFailures": 0
+  }
+}
