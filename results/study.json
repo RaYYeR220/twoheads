@@ -1,0 +1,157 @@
+{
+  "generatedAt": "2026-11-26T05:09:06.401Z",
+  "experiment": {
+    "environment": "claude-code",
+    "experimentId": 482,
+    "status": "running",
+    "asOf": "2026-11-26T05:06:45.018734Z"
+  },
+  "arms": {
+    "official": {
+      "runs": 51,
+      "trustworthy": 9,
+      "classes": {
+        "synthetic_winner": 17,
+        "exposure_missing": 23,
+        "ok": 9,
+        "identical_arms": 1,
+        "agent_error": 1
+      },
+      "medianMinutes": 3.3,
+      "medianTokens": 452766
+    },
+    "verify": {
+      "runs": 56,
+      "trustworthy": 24,
+      "classes": {
+        "ok": 24,
+        "exposure_missing": 25,
+        "agent_error": 4,
+        "not_running": 1,
+        "no_experiment": 1,
+        "identical_arms": 1
+      },
+      "medianMinutes": 3.5,
+      "medianTokens": 533423.5
+    }
+  },
+  "held": 0,
+  "assessment": {
+    "runsPerArm": {
+      "official": 51,
+      "verify": 56
+    },
+    "srmP": 0.6288342916290461,
+    "srmAlarm": false,
+    "primary": {
+      "lift": 1.4285714285714284,
+      "ciLow": -0.20357028802914412,
+      "ciHigh": 3.060713145172001,
+      "chanceToWin": 0.9568737317450431,
+      "rates": {
+        "official": 0.17647058823529413,
+        "verify": 0.42857142857142855
+      }
+    },
+    "guardrails": [
+      {
+        "event": "agent_tokens",
+        "chanceWorse": 0.015628592048392287,
+        "breached": false
+      },
+      {
+        "event": "agent_minutes",
+        "chanceWorse": 0.18160329079454585,
+        "breached": false
+      }
+    ],
+    "decision": "ship_verify",
+    "reason": "Verify step wins on trustworthy runs: 95.7% chance to win, lift 142.9% (95% interval -20.4% to 306.1%)."
+  },
+  "aa": {
+    "official": 219,
+    "verify": 181,
+    "srmP": 0.05743311963200348,
+    "stable": true,
+    "passed": true
+  },
+  "byTask": {
+    "express-todos": {
+      "official": {
+        "runs": 11,
+        "trustworthy": 2
+      },
+      "verify": {
+        "runs": 11,
+        "trustworthy": 10
+      }
+    },
+    "flaskr": {
+      "official": {
+        "runs": 12,
+        "trustworthy": 6
+      },
+      "verify": {
+        "runs": 10,
+        "trustworthy": 5
+      }
+    },
+    "next-turso": {
+      "official": {
+        "runs": 8,
+        "trustworthy": 1
+      },
+      "verify": {
+        "runs": 13,
+        "trustworthy": 9
+      }
+    },
+    "react-landing": {
+      "official": {
+        "runs": 9,
+        "trustworthy": 0
+      },
+      "verify": {
+        "runs": 12,
+        "trustworthy": 0
+      }
+    },
+    "vue-todomvc": {
+      "official": {
+        "runs": 11,
+        "trustworthy": 0
+      },
+      "verify": {
+        "runs": 10,
+        "trustworthy": 0
+      }
+    }
+  },
+  "sensitivity": {
+    "excluded": [
+      "cc-0012",
+      "cc-0017",
+      "cc-0024",
+      "cc-0025",
+      "cc-0034",
+      "cc-0042",
+      "cc-0047",
+      "cc-0050",
+      "cc-0051"
+    ],
+    "official": {
+      "runs": 50,
+      "trustworthy": 9
+    },
+    "verify": {
+      "runs": 48,
+      "trustworthy": 24
+    },
+    "inference": {
+      "lift": 1.777777777777778,
+      "ciLow": -0.06243573564857208,
+      "ciHigh": 3.617991291204128,
+      "chanceToWin": 0.9708519901470124
+    }
+  }
+}

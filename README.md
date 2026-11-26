@@ -3,10 +3,16 @@
 **Your A/B test has a winner. Your agent wrote it.**
 
 Flagsmith's docs hand you a prompt that lets a coding agent set up an A/B test in minutes. We gave
-that prompt to agents on real apps and checked every experiment they built by sending real browser
-visitors through it. In our first runs, two experiments came back with a dashboard declaring a
-winner at 99.2% and 99.7% chance to win. Both winners were typed into the agent's own traffic script
-(`variant === "buy_now" ? 0.35 : 0.25`), and in one of them both arms showed the same button.
+that prompt to Claude Code 107 times on five real open-source apps. Then we checked every experiment it
+built by sending 40 browser visitors through it.
+
+- With Flagsmith's prompt alone, **9 of 51** experiments could be trusted. **17 of 51** left a winner
+  on the Flagsmith dashboard that the agent's own test script had made up.
+- With the Twoheads step added, **24 of 56** could be trusted, and **none** left a made-up winner.
+
+The arm of every run was assigned by a Flagsmith experiment, and Flagsmith computed the result: a
+95.7% chance that the Twoheads step wins. The plan was fixed in advance, and by that plan the step
+ships. The details, including what went wrong in our own harness, are below.
 
 Twoheads is the check that runs before you believe that dashboard:
 
@@ -14,7 +20,8 @@ Twoheads is the check that runs before you believe that dashboard:
   can't pick a winner: never started, variants without keys, a conversion event the metric doesn't
   count, exposures in one arm only, a broken traffic split (Flagsmith's own sample-ratio value is
   always empty; we compute it), a winner on simulated traffic, the server SDK called like the browser
-  one, a page whose bundle doesn't load.
+  one, a page whose bundle doesn't load, and browser events that are lost when a visitor leaves within
+  10 seconds.
 - **`twoheads probe`** sends a labelled smoke test with the same conversion rate in every arm, so the
   wiring is proven and no winner can appear.
 - **An MCP server** with the experiment lifecycle Flagsmith's own server leaves out (start, pause,
@@ -26,8 +33,62 @@ And a study that uses Flagsmith Experimentation itself as the referee: does addi
 to Flagsmith's prompt make agent-built experiments trustworthy?
 
 <!-- results:start -->
-_The study is running. Results appear here from `results/study.json` once each arm has 50 runs._
+### The study, 2026-11-26
+
+A/A first: 400 identities split 219 / 181 (sample-ratio p = 0.057), every identity kept its arm — passed.
+
+| | Official prompt | Official prompt + Twoheads |
+|---|---|---|
+| Runs | 51 | 56 |
+| Trustworthy experiments | 9 (18%) | 24 (43%) |
+| ↳ exposures missing | 23 | 25 |
+| ↳ winner from simulated traffic | 17 | 0 |
+| ↳ agent failed | 1 | 4 |
+| ↳ identical arms | 1 | 1 |
+| ↳ experiment never started | 0 | 1 |
+| ↳ no experiment | 0 | 1 |
+| Median minutes per run | 3.3 | 3.5 |
+
+Flagsmith's result on `run_trustworthy`: lift 142.9%, 95% interval -20.4% to 306.1%, chance to win 95.7%.
+
+Pre-registered decision: **ship verify**. Verify step wins on trustworthy runs: 95.7% chance to win, lift 142.9% (95% interval -20.4% to 306.1%).
+
+Without the 9 runs the harness broke (amendment 1: cc-0012, cc-0017, cc-0024, cc-0025, cc-0034, cc-0042, cc-0047, cc-0050, cc-0051): official 9 of 50 (18%), verify 24 of 48 (50%). Lift 177.8%, chance to win 97.1%.
+
+By app (exploratory, not part of the pre-registered analysis):
+
+| App | Official prompt | Official prompt + Twoheads |
+|---|---|---|
+| express-todos | 2 of 11 | 10 of 11 |
+| flaskr | 6 of 12 | 5 of 10 |
+| next-turso | 1 of 8 | 9 of 13 |
+| react-landing | 0 of 9 | 0 of 12 |
+| vue-todomvc | 0 of 11 | 0 of 10 |
+
+Every number above is generated from `results/study.json` by `arena results`.
 <!-- results:end -->
+
+### What the numbers mean
+
+- **Made-up winners disappeared.** Flagsmith's prompt asks the agent to send test traffic. Without
+  Twoheads, a third of the runs left a decided "winner" on the dashboard that came only from their own
+  simulated traffic. With Twoheads, the probe sends the same conversion rate to every arm and
+  the check fails a "winner" built on simulated traffic.
+- **The two browser-only apps failed in both arms, and the study found out why.** Flagsmith's browser
+  SDK buffers events for 10 seconds and doesn't send them when the page closes. Our visitors stayed 3–6
+  seconds, so their exposures never arrived. The same experiment scored 40 of 40 with 11-second visits,
+  and also with `flushInterval: 1000` (`results/diagnostics.json`). Real visitors who leave that fast
+  drop out of real experiments too. `twoheads check` now warns about it; that check was added after the
+  study and was not part of the step we tested. On the three apps that render on the server, the
+  numbers were 9 of 31 without Twoheads and 24 of 34 with it (exploratory).
+- **Our own harness broke nine runs, and they still count.** Seven agents stopped their own process by
+  restarting the app with `pkill -f`, because the harness passed the prompt as a command-line argument.
+  Two more failed when we restarted the study to fix that. The pre-registration records this as
+  amendment 1. All nine stay in the primary numbers as failures; the line above shows the result without
+  them.
+- **The oracle was checked against itself:** 0 false failures in 160 visits before the study
+  (`results/oracle-control.json`), and again on a sample of trustworthy runs after it.
+
 
 ## Try it
 
@@ -110,21 +171,25 @@ That is the real output on one of the agent-built experiments above.
 
 ```bash
 pnpm install
-pnpm test          # 111 tests
+pnpm test          # 119 tests
 pnpm typecheck
 ```
 
 ## What we don't claim
 
-- The study measures Claude Code (Sonnet) on five apps. Other agents, models and codebases may behave
-  differently.
+- The study measured one agent (Claude Code 2.1.331 with Sonnet, `claude-sonnet-5-5`) on five apps, about
+  50 runs per arm. Other agents, models and codebases may behave differently, and the 95% interval for the
+  lift is wide (−20% to +306%).
 - The oracle's visitors are scripted browsers, not people. They test whether the experiment records
   what visitors see and do, not whether any copy is better.
+- The trustworthy rates depend on the oracle's definition and its short visits (see the browser-only
+  apps above). Both arms met the same oracle, so the comparison is fair, but its size depends on that
+  definition too.
 - `twoheads approve` on your own machine stops an agent from changing a live experiment on its own
   initiative; it is not a defence against an agent deliberately impersonating you in your own shell.
   For that, run the MCP server where the agent can't reach the approval store and approve in the Lab.
-- The skill and the checks were revised once after a pilot; the pilot runs are not part of the study
-  (see the pre-registration).
+- The skill and the checks were revised once after a pilot, before the pre-registration was frozen; the
+  pilot runs are not part of the study. The browser-flush check was added after the study.
 
 ## License
 

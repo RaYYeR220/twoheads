@@ -231,7 +231,17 @@ if (command === "prepare-tasks") {
     }
   }
   const aaFile = join(paths.runs, "..", "aa-result.json");
-  const aa = existsSync(aaFile) ? (JSON.parse(readFileSync(aaFile, "utf8")) as StudyResults["aa"]) : null;
+  // Only the outcome goes into the public file, not the A/A environment's key.
+  const aaRaw = existsSync(aaFile) ? JSON.parse(readFileSync(aaFile, "utf8")) : null;
+  const aa: StudyResults["aa"] = aaRaw
+    ? {
+        official: aaRaw.official,
+        verify: aaRaw.verify,
+        srmP: aaRaw.srmP,
+        stable: aaRaw.stable,
+        passed: aaRaw.passed,
+      }
+    : null;
   // Amendment 1: runs whose agent process the harness itself stopped (prompt in argv matched the
   // agent's own `pkill -f`), and runs that failed before the agent started (harness error).
   const reported = runs.filter((r) => r.status === "reported" && r.record);
