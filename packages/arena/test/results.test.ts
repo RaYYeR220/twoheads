@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { injectResults, median, renderResultsMarkdown, type StudyResults } from "../src/results.ts";
+import {
+  injectResults,
+  median,
+  renderResultsMarkdown,
+  type StudyResults,
+  sensitivity,
+} from "../src/results.ts";
 
 const results: StudyResults = {
   generatedAt: "2026-11-28T10:00:00Z",
@@ -46,5 +52,20 @@ describe("results rendering", () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([1, 2, 3, 4])).toBe(2.5);
     expect(median([])).toBeNull();
+  });
+
+  it("recomputes the comparison without the runs the harness broke", () => {
+    const rows = [
+      { id: "a", arm: "official" as const, trustworthy: true },
+      { id: "b", arm: "official" as const, trustworthy: false },
+      { id: "c", arm: "verify" as const, trustworthy: true },
+      { id: "d", arm: "verify" as const, trustworthy: false },
+      { id: "e", arm: "verify" as const, trustworthy: true },
+    ];
+    const s = sensitivity(rows, ["d"]);
+    expect(s.official).toEqual({ runs: 2, trustworthy: 1 });
+    expect(s.verify).toEqual({ runs: 2, trustworthy: 2 });
+    const md = renderResultsMarkdown({ ...results, sensitivity: s });
+    expect(md).toContain("Without the 1 runs the harness broke (amendment 1: d)");
   });
 });

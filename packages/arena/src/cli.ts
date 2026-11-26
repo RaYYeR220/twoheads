@@ -22,8 +22,9 @@ import {
   median,
   renderResultsMarkdown,
   type StudyResults,
+  sensitivity,
 } from "./results.ts";
-import { runOne } from "./run.ts";
+import { AGENT_TIMEOUT_MS, runOne } from "./run.ts";
 import { Store } from "./store.ts";
 import { loadTasks } from "./tasks/index.ts";
 import { verifyTasks } from "./verifyTasks.ts";
@@ -231,6 +232,17 @@ if (command === "prepare-tasks") {
   }
   const aaFile = join(paths.runs, "..", "aa-result.json");
   const aa = existsSync(aaFile) ? (JSON.parse(readFileSync(aaFile, "utf8")) as StudyResults["aa"]) : null;
+  // Amendment 1: runs whose agent process the harness itself stopped (prompt in argv matched the
+  // agent's own `pkill -f`), and runs that failed before the agent started (harness error).
+  const reported = runs.filter((r) => r.status === "reported" && r.record);
+  const harnessBroke = reported
+    .filter((r) => {
+      const a = r.record?.agent;
+      const selfKilled = a?.exitCode === 143 && (a.durationMs ?? 0) < AGENT_TIMEOUT_MS - 60_000;
+      const beforeAgent = !a && /EACCES|ENOENT|EPERM/.test(r.record?.error ?? "");
+      return selfKilled || beforeAgent;
+    })
+    .map((r) => r.id);
   const results: StudyResults = {
     generatedAt: new Date().toISOString(),
     experiment,
@@ -238,6 +250,14 @@ if (command === "prepare-tasks") {
     held: runs.filter((r) => r.status === "held").length,
     assessment,
     aa,
+    sensitivity: sensitivity(
+      reported.map((r) => ({
+        id: r.id,
+        arm: r.arm as "official" | "verify",
+        trustworthy: !!r.record?.verdict.trustworthy,
+      })),
+      harnessBroke,
+    ),
   };
   writeFileSync(out, JSON.stringify(results, null, 2));
   console.log(renderResultsMarkdown(results));

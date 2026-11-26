@@ -120,6 +120,11 @@ run command, so an agent restarting its app with `pkill -f "flask --app flaskr"`
 stopped itself. An agent on a developer's machine doesn't carry its prompt in its process arguments.
 
 From the 52nd run on, the prompt is read from stdin (`claude -p … < /prompt.txt`); nothing else changed.
-The runs that were in flight at that moment were restarted under the same ids and arms. No per-arm
-result had been computed. The seven runs stay in the primary analysis with the verdicts the oracle gave
-them (intent to treat); the results also show every number without them.
+No per-arm result had been computed. Restarting the study cost two more runs: cc-0050 (official) and
+cc-0051 (verify) were in flight, and their restart failed before the agent started (the stopped run had
+left files the harness couldn't remove), so they were recorded as agent errors in their arms.
+
+All nine runs stay in the primary analysis with the verdicts they got (intent to treat). The results
+also show the comparison without them, computed with the same engine; `arena results` finds them by
+rule (agent stopped by SIGTERM well before the time limit, or a harness error before the agent started)
+and prints their ids.
