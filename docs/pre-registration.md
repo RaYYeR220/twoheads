@@ -111,4 +111,15 @@ measure what a run costs. None of them is counted. What they changed:
 
 ## Amendments
 
-_None yet._
+### 1. 2026-11-26, after 51 of 106 runs: the agent's prompt goes in on stdin
+
+Seven runs (cc-0012, cc-0017, cc-0024, cc-0025, cc-0034, cc-0042, cc-0047) ended with the agent's own
+process stopped by SIGTERM a few minutes in, far from the 25-minute limit. The cause was the harness:
+it passed the prompt to `claude -p` as a command-line argument, and the prompt contains the app's
+run command, so an agent restarting its app with `pkill -f "flask --app flaskr"` also matched and
+stopped itself. An agent on a developer's machine doesn't carry its prompt in its process arguments.
+
+From the 52nd run on, the prompt is read from stdin (`claude -p … < /prompt.txt`); nothing else changed.
+The runs that were in flight at that moment were restarted under the same ids and arms. No per-arm
+result had been computed. The seven runs stay in the primary analysis with the verdicts the oracle gave
+them (intent to treat); the results also show every number without them.

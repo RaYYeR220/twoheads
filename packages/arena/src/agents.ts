@@ -118,7 +118,9 @@ export const AGENTS: Record<Replication, AgentSpec> = {
     image: "twoheads/agent-claude:latest",
     model: process.env.ARENA_CLAUDE_MODEL ?? "sonnet",
     command:
-      'claude -p "$(cat /prompt.txt)" --dangerously-skip-permissions --output-format stream-json --verbose --model "$ARENA_MODEL" --max-turns 100 --max-budget-usd "$ARENA_MAX_BUDGET_USD"',
+      // The prompt goes in on stdin, never in argv: task prompts contain the app's run command, so an
+      // agent restarting its app with `pkill -f "<run command>"` matched and killed its own process.
+      'claude -p --dangerously-skip-permissions --output-format stream-json --verbose --model "$ARENA_MODEL" --max-turns 100 --max-budget-usd "$ARENA_MAX_BUDGET_USD" < /prompt.txt',
     env: () => {
       const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
       if (!token) throw new Error("CLAUDE_CODE_OAUTH_TOKEN is not set");
