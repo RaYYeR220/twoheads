@@ -7211,6 +7211,40 @@ function checkSdkApi(repoDir) {
     };
   return { id: "sdk-api", status: "pass", title: t, detail: "No browser-only calls on the server SDK." };
 }
+var BROWSER_SDK = /from\s+["'](?:@flagsmith\/flagsmith|flagsmith)(?:\/[\w-]+)?["']|require\(\s*["'](?:@flagsmith\/flagsmith|flagsmith)(?:\/[\w-]+)?["']\s*\)|<script[^>]+src=["'][^"']*flagsmith[^"']*["']/;
+var FLUSH_INTERVAL = /flushInterval\s*:\s*([\d_]+)/g;
+var MAX_BROWSER_FLUSH_MS = 2e3;
+function checkBrowserFlush(repoDir) {
+  const t = "Browser events are sent before the visitor leaves";
+  let browser = null;
+  const intervals = [];
+  for (const f of sourceFiles(repoDir)) {
+    if (BROWSER_SDK.test(f.text)) browser ??= f.path.slice(repoDir.length + 1);
+    for (const m of f.text.matchAll(FLUSH_INTERVAL))
+      intervals.push(Number(m[1].replaceAll("_", "")));
+  }
+  if (!browser)
+    return { id: "browser-flush", status: "skip", title: t, detail: "No browser SDK in this repository." };
+  const fix = "Pass eventProcessorConfig: { flushInterval: 1000 } in the browser SDK's init options (flagsmith.init or FlagsmithProvider).";
+  if (!intervals.length)
+    return {
+      id: "browser-flush",
+      status: "warn",
+      title: t,
+      detail: `${browser} uses the browser SDK with its default 10-second event buffer, and the SDK doesn't flush when the page closes. Visitors who leave sooner (and their conversions) never reach the experiment.`,
+      fix
+    };
+  const longest = Math.max(...intervals);
+  if (longest > MAX_BROWSER_FLUSH_MS)
+    return {
+      id: "browser-flush",
+      status: "warn",
+      title: t,
+      detail: `flushInterval is ${longest} ms. Visitors who leave sooner never reach the experiment.`,
+      fix
+    };
+  return { id: "browser-flush", status: "pass", title: t, detail: `flushInterval is ${longest} ms.` };
+}
 
 // ../core/src/checks/index.ts
 var pct = (x, digits = 1) => `${(x * 100).toFixed(digits)}%`;
@@ -7459,6 +7493,12 @@ function runChecks(snap, opts = {}) {
       id: "sdk-api",
       status: "skip",
       title: "Each SDK is used with its own API",
+      detail: "No repository given (--repo)."
+    },
+    opts.repoDir ? checkBrowserFlush(opts.repoDir) : {
+      id: "browser-flush",
+      status: "skip",
+      title: "Browser events are sent before the visitor leaves",
       detail: "No repository given (--repo)."
     },
     identicalValues(snap, opts.repoDir),

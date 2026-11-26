@@ -13,6 +13,7 @@ export type CheckId =
   | "synthetic-winner"
   | "readiness"
   | "sdk-api"
+  | "browser-flush"
   | "app-serves";
 
 export interface CheckResult {

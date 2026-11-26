@@ -65,12 +65,31 @@ On an experiment wired correctly, 3 of 20 conversions disappeared, and the resul
 wiring bug. Fix: `command: ["postgres", "-c", "jit=off"]` in the compose file (we'd suggest it in
 the official one). Making that query a `UNION ALL`, or caching across processes, would also avoid it.
 
-## 7. The OpenFeature provider has no `track()`
+## 7. The browser SDK loses everyone who leaves within 10 seconds
+
+**Seen:** in our study, 40 of the 42 agent-built experiments on the two browser-only apps (React +
+Vite, Vue) recorded no exposures for our oracle's visitors, in both arms. The wiring was right. The
+JS SDK (`@flagsmith/flagsmith` 12.6.0) buffers events and sends them every 10 seconds
+(`flushInterval` defaults to `1e4`). It doesn't flush when the page is hidden or closed: no `keepalive`,
+no `sendBeacon`. Our visitors stayed 3–6 seconds. The same run scored 40 of 40 when the visitors stayed
+11 seconds. It also scored 40 of 40 with 3–6-second visits after one change:
+`eventProcessorConfig: { flushInterval: 1000 }`.
+
+**Why it matters:** real visitors who bounce never enter the experiment, and neither do quick
+conversions. If one variant makes people leave sooner, that arm loses more exposures, and the result is
+biased without any sample-ratio alarm.
+
+**What would help:** flush on `pagehide` / `visibilitychange` with `fetch(..., { keepalive: true })` or
+`navigator.sendBeacon`, and a shorter default interval for experiment exposures. Until then, mention
+`flushInterval` in the experimentation docs and the coding-agent prompt. `twoheads check` now warns
+when a browser app keeps the default.
+
+## 8. The OpenFeature provider has no `track()`
 
 `@openfeature/flagsmith-provider` 0.1.2 doesn't implement the OpenFeature tracking API, so teams on
 OpenFeature can't send conversions to Experimentation through it.
 
-## 8. Smaller things
+## 9. Smaller things
 
 - `POST /projects/{id}/features/{id}/mv-options/` needs `feature` in the body even though it's in the
   URL.

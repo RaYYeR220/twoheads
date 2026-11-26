@@ -84,3 +84,46 @@ export function checkSdkApi(repoDir: string): CheckResult {
     };
   return { id: "sdk-api", status: "pass", title: t, detail: "No browser-only calls on the server SDK." };
 }
+
+const BROWSER_SDK =
+  /from\s+["'](?:@flagsmith\/flagsmith|flagsmith)(?:\/[\w-]+)?["']|require\(\s*["'](?:@flagsmith\/flagsmith|flagsmith)(?:\/[\w-]+)?["']\s*\)|<script[^>]+src=["'][^"']*flagsmith[^"']*["']/;
+const FLUSH_INTERVAL = /flushInterval\s*:\s*([\d_]+)/g;
+/** Longest flush interval that still catches a visitor who leaves after a few seconds. */
+export const MAX_BROWSER_FLUSH_MS = 2000;
+
+/**
+ * The browser SDK buffers events and sends them every 10 s by default, and doesn't flush when the
+ * page closes, so a visitor who leaves sooner never enters the experiment (exposure and conversion).
+ */
+export function checkBrowserFlush(repoDir: string): CheckResult {
+  const t = "Browser events are sent before the visitor leaves";
+  let browser: string | null = null;
+  const intervals: number[] = [];
+  for (const f of sourceFiles(repoDir)) {
+    if (BROWSER_SDK.test(f.text)) browser ??= f.path.slice(repoDir.length + 1);
+    for (const m of f.text.matchAll(FLUSH_INTERVAL))
+      intervals.push(Number((m[1] as string).replaceAll("_", "")));
+  }
+  if (!browser)
+    return { id: "browser-flush", status: "skip", title: t, detail: "No browser SDK in this repository." };
+  const fix =
+    "Pass eventProcessorConfig: { flushInterval: 1000 } in the browser SDK's init options (flagsmith.init or FlagsmithProvider).";
+  if (!intervals.length)
+    return {
+      id: "browser-flush",
+      status: "warn",
+      title: t,
+      detail: `${browser} uses the browser SDK with its default 10-second event buffer, and the SDK doesn't flush when the page closes. Visitors who leave sooner (and their conversions) never reach the experiment.`,
+      fix,
+    };
+  const longest = Math.max(...intervals);
+  if (longest > MAX_BROWSER_FLUSH_MS)
+    return {
+      id: "browser-flush",
+      status: "warn",
+      title: t,
+      detail: `flushInterval is ${longest} ms. Visitors who leave sooner never reach the experiment.`,
+      fix,
+    };
+  return { id: "browser-flush", status: "pass", title: t, detail: `flushInterval is ${longest} ms.` };
+}

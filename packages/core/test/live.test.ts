@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkAppServes, checkSdkApi } from "../src/checks/live.ts";
+import { checkAppServes, checkBrowserFlush, checkSdkApi } from "../src/checks/live.ts";
 
 const repo = (name: string) => fileURLToPath(new URL(`./fixtures/repos/${name}`, import.meta.url));
 
@@ -49,5 +49,20 @@ describe("checkSdkApi", () => {
   });
   it("passes a browser-only repo", () => {
     expect(checkSdkApi(repo("wired")).status).toBe("pass");
+  });
+});
+
+describe("checkBrowserFlush", () => {
+  it("warns on the browser SDK's default 10-second buffer", () => {
+    const r = checkBrowserFlush(repo("browser-default"));
+    expect(r.status).toBe("warn");
+    expect(r.detail).toContain("default 10-second event buffer");
+    expect(r.fix).toContain("flushInterval: 1000");
+  });
+  it("passes a short flush interval", () => {
+    expect(checkBrowserFlush(repo("browser-flush")).status).toBe("pass");
+  });
+  it("skips server-only code", () => {
+    expect(checkBrowserFlush(repo("node-init")).status).toBe("skip");
   });
 });
