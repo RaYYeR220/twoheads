@@ -54,6 +54,8 @@ doesn't say why. We create one organisation per sandbox instead.
 
 ## 6. Self-hosted: SDK requests take ~3 s on Postgres with JIT on, and events get lost
 
+Filed as [Flagsmith/flagsmith#9132](https://github.com/Flagsmith/flagsmith/issues/9132).
+
 With the official docker-compose (`postgres:15.5-alpine`, JIT on by default), about one SDK request
 in five took just over 3 seconds. The time is in the environment-by-key query, the `UNION` of the
 environment and `EnvironmentAPIKey` lookups with ~100 columns. Postgres JIT-compiles it on every
@@ -66,6 +68,8 @@ wiring bug. Fix: `command: ["postgres", "-c", "jit=off"]` in the compose file (w
 the official one). Making that query a `UNION ALL`, or caching across processes, would also avoid it.
 
 ## 7. The browser SDK loses everyone who leaves within 10 seconds
+
+Filed as [Flagsmith/flagsmith-js-client#445](https://github.com/Flagsmith/flagsmith-js-client/issues/445).
 
 **Seen:** in our study, 40 of the 42 agent-built experiments on the two browser-only apps (React +
 Vite, Vue) recorded no exposures for our oracle's visitors, in both arms. The wiring was right. The
