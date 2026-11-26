@@ -14,6 +14,11 @@ The arm of every run was assigned by a Flagsmith experiment, and Flagsmith compu
 95.7% chance that the Twoheads step wins. The plan was fixed in advance, and by that plan the step
 ships. The details, including what went wrong in our own harness, are below.
 
+![Flagsmith Cloud, experiment 482 after it was completed: verify wins with 96% probability, +142.9%, rolled out to everyone](docs/img/flagsmith-experiment-482.png)
+
+**Live:** [twoheads-lab.vercel.app](https://twoheads-lab.vercel.app): every run on one wall, each with its 40 visitors and
+what they saw, and a button that starts a new run.
+
 Twoheads is the check that runs before you believe that dashboard:
 
 - **`twoheads check`** reads a live Flagsmith experiment and your code, and fails when the experiment

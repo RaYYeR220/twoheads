@@ -82,6 +82,23 @@ export default function Lab() {
             </div>
           </div>
 
+          <div className="shot" style={{ marginTop: 28 }}>
+            <figure>
+              {/* biome-ignore lint/performance/noImgElement: a static screenshot */}
+              <img
+                src="/flagsmith-experiment-482.webp"
+                alt="Flagsmith Cloud, experiment 482 after it was completed: verify wins with 96% probability, +142.9% lift, rolled out to everyone"
+                width={764}
+                height={708}
+                style={{ aspectRatio: "auto", objectFit: "contain", maxWidth: 764 }}
+              />
+              <figcaption>
+                Flagsmith's own results page for the study, after the experiment was completed through
+                Twoheads.
+              </figcaption>
+            </figure>
+          </div>
+
           <section className="panel">
             <h2>Every run, by outcome</h2>
             <table className="data">
