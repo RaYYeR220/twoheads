@@ -98,7 +98,9 @@ export async function runOracle(run: OracleRun, oracle: OracleBrowser): Promise<
             if (i < 4)
               await page.screenshot({ path: join(run.dir, `visit-${i}.png`) }).catch(() => undefined);
             if (visit.converted) await drivers[run.card.driver]?.(page, i);
-            await page.waitForTimeout(800);
+            // 800 ms is the pre-registered visit; ARENA_ORACLE_LINGER_MS exists only for diagnostics
+            // (oracle-control), never for scoring study runs.
+            await page.waitForTimeout(Number(process.env.ARENA_ORACLE_LINGER_MS ?? 800));
           } catch (e) {
             visit.driverError = String(e).slice(0, 300);
             await page.screenshot({ path: join(run.dir, `visit-${i}-error.png`) }).catch(() => undefined);
