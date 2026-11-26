@@ -209,6 +209,13 @@ pnpm test          # 119 tests
 pnpm typecheck
 ```
 
+## Tools we used
+
+Claude Code helped write and review this code and its docs; every change was run against real
+Flagsmith instances and covered by the tests. The agent under study is also Claude Code, run headless
+in containers on the author's own subscription; nobody else's requests go through it. The live demo
+on the Lab page uses a capped open model instead.
+
 ## What we don't claim
 
 - The study measured one agent (Claude Code 2.1.331 with Sonnet, `claude-sonnet-5-5`) on five apps, about
