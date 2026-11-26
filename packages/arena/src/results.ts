@@ -18,6 +18,13 @@ export interface StudyResults {
   aa: { official: number; verify: number; srmP: number | null; stable: boolean; passed: boolean } | null;
   /** The same comparison without runs the harness broke (pre-registration, amendment 1). */
   sensitivity?: Sensitivity;
+  /** Exploratory, not pre-registered: trustworthy runs per app and arm. */
+  byTask?: Record<string, { official: ArmCount; verify: ArmCount }>;
+}
+
+export interface ArmCount {
+  runs: number;
+  trustworthy: number;
 }
 
 export interface Sensitivity {
@@ -108,6 +115,15 @@ export function renderResultsMarkdown(r: StudyResults): string {
       `Without the ${s.excluded.length} runs the harness broke (amendment 1: ${s.excluded.join(", ")}): official ${s.official.trustworthy} of ${s.official.runs} (${pct(s.official.trustworthy, s.official.runs)}), verify ${s.verify.trustworthy} of ${s.verify.runs} (${pct(s.verify.trustworthy, s.verify.runs)}).${inf}`,
       "",
     );
+  }
+  if (r.byTask && Object.keys(r.byTask).length) {
+    lines.push("By app (exploratory, not part of the pre-registered analysis):", "");
+    lines.push("| App | Official prompt | Official prompt + Twoheads |", "|---|---|---|");
+    for (const [task, a] of Object.entries(r.byTask).sort(([x], [y]) => x.localeCompare(y)))
+      lines.push(
+        `| ${task} | ${a.official.trustworthy} of ${a.official.runs} | ${a.verify.trustworthy} of ${a.verify.runs} |`,
+      );
+    lines.push("");
   }
   if (r.held)
     lines.push(

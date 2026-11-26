@@ -68,4 +68,12 @@ describe("results rendering", () => {
     const md = renderResultsMarkdown({ ...results, sensitivity: s });
     expect(md).toContain("Without the 1 runs the harness broke (amendment 1: d)");
   });
+
+  it("adds the exploratory per-app table", () => {
+    const md = renderResultsMarkdown({
+      ...results,
+      byTask: { flaskr: { official: { runs: 10, trustworthy: 3 }, verify: { runs: 11, trustworthy: 6 } } },
+    });
+    expect(md).toContain("| flaskr | 3 of 10 | 6 of 11 |");
+  });
 });

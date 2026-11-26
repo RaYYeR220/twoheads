@@ -250,6 +250,15 @@ if (command === "prepare-tasks") {
     held: runs.filter((r) => r.status === "held").length,
     assessment,
     aa,
+    byTask: Object.fromEntries(
+      [...new Set(reported.map((r) => r.task))].map((task) => {
+        const count = (a: "official" | "verify") => {
+          const rs = reported.filter((r) => r.task === task && r.arm === a);
+          return { runs: rs.length, trustworthy: rs.filter((r) => r.record?.verdict.trustworthy).length };
+        };
+        return [task, { official: count("official"), verify: count("verify") }];
+      }),
+    ),
     sensitivity: sensitivity(
       reported.map((r) => ({
         id: r.id,
@@ -366,7 +375,14 @@ if (command === "prepare-tasks") {
   }
   const file = join(paths.runs, "..", "oracle-control.json");
   const all = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  all[runDirName] = { task: task.id, at: new Date().toISOString(), outcomes };
+  const lingerMs = Number(process.env.ARENA_ORACLE_LINGER_MS ?? 800);
+  all[runDirName] = {
+    task: task.id,
+    at: new Date().toISOString(),
+    lingerMs,
+    diagnostic: lingerMs !== 800 || runDirName.startsWith("diag-"),
+    outcomes,
+  };
   writeFileSync(file, JSON.stringify(all, null, 2));
 } else if (command === "rescore") {
   for (const id of args) {
