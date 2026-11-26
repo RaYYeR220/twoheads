@@ -118,6 +118,39 @@ Twoheads check · Checkout button copy (#2) · checkout_button_copy · running
 
 That is the real output on one of the agent-built experiments above.
 
+## Set up
+
+**The MCP server** (check, refresh, and start / pause / complete only after a person approves):
+
+```bash
+git clone https://github.com/RaYYeR220/twoheads && cd twoheads
+pnpm install && pnpm -r build
+claude mcp add twoheads --env FLAGSMITH_API_KEY=<organisation API key> -- node "$PWD/packages/mcp/dist/server.js"
+```
+
+When an agent asks to start, pause or complete an experiment, it files a card. You approve it in a
+terminal with `node action/dist/twoheads.mjs approve <request id>`, which asks you to type the experiment
+id. `--http` serves the same tools over Streamable HTTP with `TWOHEADS_MCP_TOKEN`, so the key and the
+approvals stay on a server the agent can't reach.
+
+**The skill**: copy `skill/twoheads` into your agent's skills folder (`~/.claude/skills/twoheads` for
+Claude Code). It runs after Flagsmith's own set-up prompt.
+
+**The GitHub Action**: see [`action/README.md`](action/README.md).
+
+**The arena** (to reproduce the study, needs Docker and a Linux host):
+
+```bash
+packages/arena/compose/up.sh                      # self-hosted Flagsmith 2.295.2 with JIT off
+bash packages/arena/docker/build.sh                # agent, base and oracle-browser images
+node --conditions=source packages/arena/src/cli.ts prepare-tasks
+node --conditions=source packages/arena/src/cli.ts study claude-code 106 3 main
+node --conditions=source packages/arena/src/cli.ts results results/study.json
+```
+
+The study needs `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), a Flagsmith Cloud project set up
+with `referee-setup`, and its keys; see `docs/pre-registration.md` for the exact protocol.
+
 ## How it works
 
 ```text
