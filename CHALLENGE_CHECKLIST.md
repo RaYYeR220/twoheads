@@ -36,5 +36,5 @@ Where each thing the judges look for lives in this repository.
 |---|---|
 | Public GitHub repository | this repository |
 | README with set-up steps and how Flagsmith is used | [Set up](README.md#set-up), [How we use Flagsmith](README.md#how-we-use-flagsmith) |
-| Short demo video | linked in the README |
+| Short demo video | [youtu.be/J11oJ4z5cDM](https://youtu.be/J11oJ4z5cDM) |
 | AI tools mentioned | [README](README.md#tools-we-used) |

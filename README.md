@@ -16,6 +16,8 @@ ships. The details, including what went wrong in our own harness, are below.
 
 ![Flagsmith Cloud, experiment 482 after it was completed: verify wins with 96% probability, +142.9%, rolled out to everyone](docs/img/flagsmith-experiment-482.png)
 
+**Demo video (2 min):** [youtu.be/J11oJ4z5cDM](https://youtu.be/J11oJ4z5cDM)
+
 **Live:** [twoheads-lab.vercel.app](https://twoheads-lab.vercel.app): every run on one wall, each with its 40 visitors and
 what they saw, and a button that starts a new run.
 
