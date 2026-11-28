@@ -134,11 +134,14 @@ export const AGENTS: Record<Replication, AgentSpec> = {
   "open-model": {
     image: "twoheads/agent-opencode:latest",
     model: process.env.ARENA_OPEN_MODEL ?? "venice/z-ai-glm-5-3-flash",
-    command: 'opencode run --pure --format json -m "$ARENA_MODEL" "$(cat /prompt.txt)"',
+    // Prompt on stdin, not argv (same reason as Claude Code above). OPENCODE_DISABLE_MODELS_FETCH: opencode
+    // otherwise replaces the configured model list with a catalog fetched at run time, and a model Venice still
+    // serves (kimi-k2-7-code) stopped resolving when the catalog changed.
+    command: 'opencode run --pure --format json -m "$ARENA_MODEL" < /prompt.txt',
     env: () => {
       const key = process.env.VENICE_API_KEY;
       if (!key) throw new Error("VENICE_API_KEY is not set");
-      return { VENICE_API_KEY: key };
+      return { VENICE_API_KEY: key, OPENCODE_DISABLE_MODELS_FETCH: "1" };
     },
     parse: parseOpencode,
   },
